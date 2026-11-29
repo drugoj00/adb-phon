@@ -18,13 +18,16 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 26.0.** [ADB-phon-26.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `796e27d045e7f425e406df09ffcb3c918400657e002c0cb80afb6980e4311298`
+SHA-256: `31953fd94f80c6e1f077e344358a8241a46e39b0f60ca50227584e317485fc36`
 
 ## What's new in 26.0
 
 - Android 17: fixed the list of apps with access and the repeated permission request
 - Fixed: apps were left without rights after rights sharing was turned off
 - New permission request window
+- Marks in one panel no longer prevent expanding folders in the other
+- The path at the top of a panel is kept after you leave and reopen the app and is shown on tap
+- Fixed: after restoring an old backup the "=" button came back to the side bar
 - Bug fixes
 
 **Requirements and limits**
