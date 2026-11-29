@@ -220,6 +220,18 @@ object FmRootCfg {
     val focusKey = java.util.concurrent.ConcurrentHashMap<Int, String>()
     /** 24.11.2026 (владелица: «вместо слова «Источники» сделай путь, как в X-plore»): путь строки под фокусом пульта в каждой панели (для заголовка корня). */
     val headPath = androidx.compose.runtime.mutableStateMapOf<Int, String>()
+    /** Путь в шапке панели запоминается: после выхода и входа вверху снова он, а не «Источники». У каждой панели свой. */
+    fun setHead(paneId: Int, path: String) {
+        if (headPath[paneId] == path) return
+        headPath[paneId] = path
+        runCatching { sp(Fm.sctx.applicationContext).edit().putString("root_head_p$paneId", path).apply() }
+    }
+    /** Путь строки дерева (под фокусом или нажатой) в шапку панели. Заголовки групп пути не дают. */
+    internal fun headFrom(paneId: Int, r: RR) {
+        if (r.header != 0) return
+        val path = r.selE?.takeIf { it.path.isNotBlank() }?.let { shownPath(it) } ?: r.path ?: ""
+        if (path.isNotBlank()) setHead(paneId, path)
+    }
     /** Текст заголовка корня: путь отмеченного элемента (если отмечено несколько: первый и «+N»), иначе путь строки под фокусом, иначе пусто («Источники»). */
     /** Полный путь для шапки: у сетевых источников путь хранится внутри ресурса, спереди добавляется адрес («smb://хост/папка», как в X-plore). */
     fun shownPath(e: SelE): String {
@@ -301,7 +313,7 @@ object FmRootCfg {
         for (k in keys) (sel[k] ?: v?.byKey?.get(k))?.let { m[k] = it }
         val gone = sel.keys.filter { it !in m }
         gone.forEach { sel.remove(it) }
-        for ((k, e) in m) if (!sel.containsKey(k)) sel[k] = e
+        for ((k, e) in m) if (!sel.containsKey(k)) mark(paneId, e)
     }
     /** Нажатие на галочку строки дерева (элементы корзин отмечаются по одному, без вложенности). */
     fun toggleTree(paneId: Int, e: SelE) {
@@ -314,7 +326,7 @@ object FmRootCfg {
             val ready = kids[e.key]
             if (ready != null) { cycleFiles(paneId, e, ready); return }
         }
-        if (v == null || !v.byKey.containsKey(e.key)) { val keys = SelTree.toggle(sel.keys.toList(), e.key, { null }, canon); if (keys.contains(e.key)) sel[e.key] = e; apply(paneId, keys); return }
+        if (v == null || !v.byKey.containsKey(e.key)) { val keys = SelTree.toggle(sel.keys.toList(), e.key, { null }, canon); if (keys.contains(e.key)) mark(paneId, e); apply(paneId, keys); return }
         apply(paneId, SelTree.toggle(sel.keys.toList(), e.key, { v.kids[it] }, canon))
     }
     /** Второе и третье нажатие на галочку папки: всё, что лежит прямо в ней (файлы и подпапки), затем ничего. */
@@ -322,7 +334,7 @@ object FmRootCfg {
         val v = visSel[paneId]
         val files = tks.filter { Fm.showHidden || !it.name.startsWith(".") }
         val keys = SelTree.cycle(sel.keys.toList(), e.key, files.map { it.id }, { v?.kids?.get(it) }, canon)
-        for (f in files) if (f.id in keys && !sel.containsKey(f.id) && v?.byKey?.containsKey(f.id) != true) sel[f.id] = SelE(f.id, e.net, e.key, e.path, f.name, f.path, false, null)
+        for (f in files) if (f.id in keys && !sel.containsKey(f.id) && v?.byKey?.containsKey(f.id) != true) mark(paneId, SelE(f.id, e.net, e.key, e.path, f.name, f.path, false, null))
         apply(paneId, keys)
     }
     /** Галочка раскрытого устройства или тома без своей отметки: отметить или снять всё прямо внутри. */
@@ -347,6 +359,11 @@ object FmRootCfg {
     /** Отмеченная строка дерева «домика»: ключ = id узла (путь целиком), источник (net = null: память телефона), папка-родитель, для «Корзины» ещё элемент корзины. */
     class SelE(val key: String, val net: NetConn?, val parentId: String, val parentPath: String, val name: String, val path: String, val isDir: Boolean, val ti: CloudTrash.TItem?, val fi: FmTrash.FItem? = null)
     val sel = androidx.compose.runtime.mutableStateMapOf<String, SelE>()
+    /** В какой панели поставлена каждая отметка (см. PaneMarks). */
+    private val selPane = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private fun mark(paneId: Int, e: SelE) { if (!sel.containsKey(e.key)) selPane[e.key] = paneId; sel[e.key] = e }
+    /** Отмечали ли что-то именно в этой панели: тогда нажатие по строке в ней отмечает. Другая панель работает как обычно. */
+    fun picking(paneId: Int): Boolean = PaneMarks.picking(sel.entries.filter { it.value.ti == null && it.value.fi == null }.map { it.key }, selPane, paneId)
     fun toggleSel(e: SelE) { if (sel.containsKey(e.key)) sel.remove(e.key) else sel[e.key] = e }
     /** Отметки лежат только в раскрытых узлах: у отметки, чей родитель свёрнут (ни в одной панели), отметка снимается. */
     fun pruneSel() {
@@ -629,6 +646,7 @@ object FmRootCfg {
         // T3 (19.11.2026): строка, на которой был фокус, помнится отдельно для каждой панели
         sp(ctx).getString("root_foc_p${p.id}", null)?.let { focusKey[p.id] = it }
         val raw = sp(ctx).getString("ro_p${p.id}", null) ?: return false
+        sp(ctx).getString("root_head_p${p.id}", null)?.takeIf { it.isNotBlank() && (!it.startsWith("/") || localNodeAlive("L|$it")) }?.let { headPath[p.id] = it }
         // T3 (слова владелицы 19.11.2026: «в каждом окне запоминалось, и когда запускаю прогу, было развёрнуто в обоих окнах то, что разворачивал»): помнятся ВСЕ раскрытые узлы
         // обеих панелей. Группы и локальные папки раскрываются сразу (чтение с телефона быстрое); сетевые, облачные и ADB-узлы только запоминаются (rootPending) и раскрываются лениво,
         // когда строка видна и есть связь (без обхода сети на старте); исчезнувшая локальная папка или том пропускаются тихо
@@ -2114,7 +2132,7 @@ internal fun rootRowToggle(p: FmPane, r: RR, ctx: Context, id: String) {
 internal fun rootRowClick(p: FmPane, r: RR, ctx: Context, openMenu: () -> Unit) {
     val e0 = r.selE
     val nodeForTarget = rootRowNode(r)
-    Fm.active = p.id; p.rootSel = r.key; FmRootCfg.noteRow(p.id, r.key, nodeForTarget); if (e0 != null && r.titem == null && r.fitem == null && FmRootCfg.sel.values.any { it.ti == null && it.fi == null }) FmRootCfg.toggleTree(p.id, e0) else if (r.titem != null || r.fitem != null) openMenu() else if (r.expandKey != null) { if (r.expandKey in p.rootOpen) collapseGroup(p, r.expandKey) else openGroup(p, r.expandKey) } else if (r.treeId != null && FmRootCfg.treeOn && r.file == null) rootRowToggle(p, r, ctx, r.treeId) else r.act()
+    Fm.active = p.id; p.rootSel = r.key; FmRootCfg.noteRow(p.id, r.key, nodeForTarget); FmRootCfg.headFrom(p.id, r); if (e0 != null && r.titem == null && r.fitem == null && FmRootCfg.picking(p.id)) FmRootCfg.toggleTree(p.id, e0) else if (r.titem != null || r.fitem != null) openMenu() else if (r.expandKey != null) { if (r.expandKey in p.rootOpen) collapseGroup(p, r.expandKey) else openGroup(p, r.expandKey) } else if (r.treeId != null && FmRootCfg.treeOn && r.file == null) rootRowToggle(p, r, ctx, r.treeId) else r.act()
 }
 
 /** 22.11.2026: значок строки (общий для строки Compose и для значка в строке RecyclerView). */

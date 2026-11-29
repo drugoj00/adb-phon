@@ -339,6 +339,10 @@ object AppBackup {
         try {
             val prefs = j.getJSONObject("prefs")
             prefs.keys().forEach { n -> applyPrefs(ctx, n, prefs.getJSONObject(n), wipe = true) }
+            // 29.11.2026 (баг: после восстановления на боковой панели оставалась кнопка, которой в копии нет): своя настроенная панель из копии
+            // восстанавливается как есть. В копиях старых версий нет отметки о разовом показе кнопки «=», и она возвращалась на панель.
+            if (prefs.optJSONObject("fm")?.has("hidden_btns") == true)
+                ctx.getSharedPreferences("fm", Context.MODE_PRIVATE).edit().putBoolean("twin_shown", true).commit()
             // подключения: пароли шифруются заново ключом Keystore ЭТОГО устройства
             val net = j.optJSONArray("net")
             if (net != null) {

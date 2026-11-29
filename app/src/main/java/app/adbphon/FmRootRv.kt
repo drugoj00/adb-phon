@@ -490,11 +490,11 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         }
         setOnLongClickListener { val rr = r ?: return@setOnLongClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
         setOnContextClickListener { val rr = r ?: return@setOnContextClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
-        setOnFocusChangeListener { _, f -> hadFocus = f; if (!f) dotFocus = false; val rr = r; if (f && rr != null) { FmRootCfg.noteRow(env0().p.id, rr.key, rootRowNode(rr), true); if (rr.header == 0) { val hp = rr.selE?.takeIf { it.path.isNotBlank() }?.let { FmRootCfg.shownPath(it) } ?: rr.path ?: ""; if (hp.isNotBlank()) FmRootCfg.headPath[env0().p.id] = hp } }; invalidate() }
+        setOnFocusChangeListener { _, f -> hadFocus = f; if (!f) dotFocus = false; val rr = r; if (f && rr != null) { FmRootCfg.noteRow(env0().p.id, rr.key, rootRowNode(rr), true); FmRootCfg.headFrom(env0().p.id, rr) }; invalidate() }
         zone.setOnClickListener { chkClick() }
         zone.setOnLongClickListener { val rr = r ?: return@setOnLongClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
         zone.setOnFocusChangeListener { _, f -> zoneFocused = f; invalidate() }
-        tri.setOnClickListener { val rr = r ?: return@setOnClickListener; val id = rr.treeId ?: return@setOnClickListener; val e = env0(); flipArrow(rr); postDelayed({ rootRowToggle(e.p, rr, e.ctx, id) }, 20) }
+        tri.setOnClickListener { val rr = r ?: return@setOnClickListener; val id = rr.treeId ?: return@setOnClickListener; val e = env0(); FmRootCfg.headFrom(e.p.id, rr); flipArrow(rr); postDelayed({ rootRowToggle(e.p, rr, e.ctx, id) }, 20) }
         tri.isClickable = false
         val kl = View.OnKeyListener { v, code, ev -> onKey(v, code, ev) }
         setOnKeyListener(kl); zone.setOnKeyListener(kl)
@@ -503,7 +503,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
     /** Мгновенная реакция на нажатие: стрелка папки меняется до перестройки списка. Возвращает true, если нажатие раскроет или свернёт папку. */
     private fun flipArrow(rr: RR): Boolean {
         if (rr.expandKey != null || rr.treeId == null || !FmRootCfg.treeOn || rr.file != null || rr.titem != null || rr.fitem != null) return false
-        if (FmRootCfg.sel.values.any { it.ti == null && it.fi == null } && rr.selE != null) return false
+        if (rr.selE != null && FmRootCfg.picking(env0().p.id)) return false
         if (tri.visibility != VISIBLE || tri.mode == 5) return false
         tri.mode = if (tri.mode == 3) 4 else 3; tri.invalidate(); return true
     }
