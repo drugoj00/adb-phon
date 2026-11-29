@@ -37,6 +37,13 @@ public class ClientManager<ConfigMgr extends ConfigManager> {
         }
     }
 
+    /** Все подключённые сейчас программы (копия списка). */
+    public List<ClientRecord> allClients() {
+        synchronized (clientRecords) {
+            return new ArrayList<>(clientRecords);
+        }
+    }
+
     public ClientRecord findClient(int uid, int pid) {
         for (ClientRecord clientRecord : clientRecords) {
             if (clientRecord.pid == pid && clientRecord.uid == uid) {

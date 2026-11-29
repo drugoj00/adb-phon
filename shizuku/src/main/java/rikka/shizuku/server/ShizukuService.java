@@ -172,7 +172,50 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public void exit() {
         enforceManagerPermission("exit");
         LOGGER.i("exit");
+        releaseClients();
         System.exit(0);
+    }
+
+    /**
+     * Перед выключением: если рядом работает настоящий Shizuku, программы, подключившиеся к этому серверу, закрываются.
+     * Иначе они остаются без прав: настоящий Shizuku отдаёт связь только заново запустившейся программе.
+     * При следующем открытии такая программа получит связь от настоящего Shizuku сама.
+     */
+    private void releaseClients() {
+        try {
+            if (!isOriginalShizukuRunning()) return;
+            List<String> done = new ArrayList<>();
+            for (ClientRecord record : clientManager.allClients()) {
+                String name = record.packageName;
+                if (MANAGER_APPLICATION_ID.equals(name) || ORIGINAL_MANAGER.equals(name) || done.contains(name)) continue;
+                done.add(name);
+                LOGGER.i("restart client so that it returns to Shizuku: %s", name);
+                ActivityManagerApis.forceStopPackageNoThrow(name, UserHandleCompat.getUserId(record.uid));
+            }
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "releaseClients");
+        }
+    }
+
+    private static final String ORIGINAL_MANAGER = "moe.shizuku.privileged.api";
+
+    /** Процесс настоящего Shizuku называется shizuku_server. */
+    private static boolean isOriginalShizukuRunning() {
+        java.io.File[] procs = new java.io.File("/proc").listFiles();
+        if (procs == null) return false;
+        for (java.io.File dir : procs) {
+            if (!dir.getName().matches("[0-9]+")) continue;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(new java.io.File(dir, "cmdline"))) {
+                byte[] buf = new byte[64];
+                int n = in.read(buf);
+                if (n <= 0) continue;
+                int end = 0;
+                while (end < n && buf[end] != 0) end++;
+                if ("shizuku_server".equals(new String(buf, 0, end))) return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     @Override
@@ -427,7 +470,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         for (int user : users) {
-            for (PackageInfo pi : PackageManagerApis.getInstalledPackagesNoThrow(PackageManager.GET_META_DATA | PackageManager.GET_PERMISSIONS, user)) {
+            for (PackageInfo pi : InstalledPackages.get(PackageManager.GET_META_DATA | PackageManager.GET_PERMISSIONS, user)) {
                 if (Objects.equals(MANAGER_APPLICATION_ID, pi.packageName)) continue;
                 if (pi.applicationInfo == null) continue;
 
@@ -476,7 +519,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
     private static void sendBinderToClient(Binder binder, int userId) {
         try {
-            for (PackageInfo pi : PackageManagerApis.getInstalledPackagesNoThrow(PackageManager.GET_PERMISSIONS, userId)) {
+            for (PackageInfo pi : InstalledPackages.get(PackageManager.GET_PERMISSIONS, userId)) {
                 if (pi == null || pi.requestedPermissions == null)
                     continue;
 
