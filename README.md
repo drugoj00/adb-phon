@@ -16,14 +16,15 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 25.0.** [ADB-phon-25.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 26.0.** [ADB-phon-26.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `b685e976403b7634d8457e0142958f2d9b8e906c68ba6a02af7ea70dd0a4084a`
+SHA-256: `796e27d045e7f425e406df09ffcb3c918400657e002c0cb80afb6980e4311298`
 
-## What's new in 25.0
+## What's new in 26.0
 
-- "Mark colour": the sample squares now have captions, and the hint is fixed
-- The rotate button in "Full screen" mode now looks like the panel switch button
+- Android 17: fixed the list of apps with access and the repeated permission request
+- Fixed: apps were left without rights after rights sharing was turned off
+- New permission request window
 - Bug fixes
 
 **Requirements and limits**
@@ -92,7 +93,7 @@ SHA-256: `b685e976403b7634d8457e0142958f2d9b8e906c68ba6a02af7ea70dd0a4084a`
 
 ## Quick start
 
-1. Download ADB-phon-25.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-26.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
