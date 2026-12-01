@@ -54,4 +54,17 @@
     <string name="check_ex_parent">раскрытая папка, отмечена целиком (всегда оранжевая)</string>
     <string name="check_ex_partial">сама папка не отмечена, отмечено что-то внутри</string>
     <string name="check_ex_off">не отмечено</string>
+    <string name="tc_t_both">Скопировать или переместить?</string>
+    <string name="tc_b_copy">Скопировать</string>
+    <string name="tc_b_move">Переместить</string>
+    <string name="pk_to">Выберите папку</string>
+    <string name="set_list_font">Свой шрифт для списков</string>
+    <string name="font_none">не выбран</string>
+    <string name="set_list_font_hint">Файл .ttf или .otf, до 3 МБ. Действует в списках «Файлов» и приложений; «Убрать» возвращает прежний. Если здесь не открывается выбор файла: в «Файлах» долгое нажатие по файлу шрифта, «Сделать шрифтом списков». Если в шрифте нет русских букв, они рисуются обычным шрифтом.</string>
+    <string name="font_pick">Выбрать файл</string>
+    <string name="font_remove">Убрать</string>
+    <string name="font_done">Шрифт списков: %1$s</string>
+    <string name="font_bad">Это не подходящий файл шрифта. Шрифт не изменён.</string>
+    <string name="font_no_picker">На этом устройстве нет окна выбора файла. В «Файлах»: долгое нажатие по файлу шрифта.</string>
+    <string name="font_use">Сделать шрифтом списков</string>
 </resources>

@@ -606,7 +606,7 @@
     <string name="fm_type">Тип</string>
     <string name="fm_up">Вверх</string>
     <string name="fm_view_text">Просмотр текста</string>
-    <string name="fm_b_copy">Копия</string>
+    <string name="fm_b_copy">Копия / перенос</string>
     <string name="fm_b_move">Перенос</string>
     <string name="fm_b_rename">Имя</string>
     <string name="fm_err_adb_need">Для этого места нужна связь ADB. Подключись на первой вкладке.</string>
@@ -1281,7 +1281,7 @@
     <string name="ap_need_root">Нет доступа. Нужен root.</string>
     <string name="tr_restore_fail">Не удалось восстановить, файл остался в корзине.</string>
     <string name="sel_one_source">Отмечено из разных источников: действуй с одним источником за раз</string>
-    <string name="sb_copy">Копировать</string>
+    <string name="sb_copy">Копировать или переместить</string>
     <string name="sb_move">Перенести</string>
     <string name="sb_delete">Удалить</string>
     <string name="sb_restore">Восстановить</string>
