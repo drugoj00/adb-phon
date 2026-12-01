@@ -316,6 +316,7 @@ private val SET_TITLES: Map<String, List<Int>> = mapOf(
     "cmod_auto" to listOf(R.string.set_cmod_auto),
     "cloud_bg" to listOf(R.string.set_cloud_bg),
     "narrow_font" to listOf(R.string.set_narrow_font),
+    "list_font" to listOf(R.string.set_list_font),
     "hand" to listOf(R.string.set_hand),
     "side_mode" to listOf(R.string.set_side_mode, R.string.set_side_scale),
     "startup" to listOf(R.string.start_tab, R.string.start_folder),
@@ -455,6 +456,7 @@ fun SetItem(key: String, vm: MainViewModel) {
         "cmod_auto" -> CloudModuleAutoSetting()
         "cloud_bg" -> CloudBgSetting()
         "narrow_font" -> NarrowFontSetting()
+        "list_font" -> CustomFontSetting()
 
         // ---- Панели
         "hand" -> HandednessSection()

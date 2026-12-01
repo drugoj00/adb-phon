@@ -173,12 +173,17 @@ internal fun TextView.applyStyle(e: RvEnv, size: Float, lineH: Float, weight: In
     val px = e.sp(size)
     setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
     letterSpacing = e.sp(0.5f) / px
-    if (android.os.Build.VERSION.SDK_INT >= 28) setLineHeight(e.sp(lineH).toInt()) else setLineSpacing(0f, e.sp(lineH) / (px * 1.17f))
+    // 01.12.2026: у своего шрифта высота букв бывает больше системной, и перенесённые строки налезали друг на друга
+    val lh = if (CustomFont.typeface != null) maxOf(lineH, size * 1.38f) else lineH
+    if (android.os.Build.VERSION.SDK_INT >= 28) setLineHeight(e.sp(lh).toInt()) else setLineSpacing(0f, e.sp(lh) / (px * 1.17f))
     val narrow = UiPrefs.narrow
-    val k = (if (narrow) "n" else "d") + weight
+    val own = CustomFont.typeface
+    val k = (if (own != null) "c" + CustomFont.rev + "_" else if (narrow) "n" else "d") + weight
     typeface = tfCache.getOrPut(k) {
-        val base = if (narrow) (if (weight >= 700) condB else condN) else Typeface.DEFAULT
-        if (android.os.Build.VERSION.SDK_INT >= 28 && weight != 700) Typeface.create(base, weight, false) else if (weight >= 700 && !narrow) Typeface.DEFAULT_BOLD else base
+        val base = own ?: if (narrow) (if (weight >= 700) condB else condN) else Typeface.DEFAULT
+        if (android.os.Build.VERSION.SDK_INT >= 28 && weight != 700) Typeface.create(base, weight, false)
+        else if (weight >= 700 && own != null) Typeface.create(base, Typeface.BOLD)
+        else if (weight >= 700 && !narrow) Typeface.DEFAULT_BOLD else base
     }
     setTextColor(color)
 }
@@ -882,7 +887,7 @@ internal fun FmRootRvList(p: FmPane, model: RootModel, tv: Boolean, st: RvState,
     val cs = MaterialTheme.colorScheme
     val arrowCol = treeArrowColor().toArgb()
     val contentCol = androidx.compose.material3.LocalContentColor.current.toArgb()
-    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}"
+    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${CustomFont.rev}"
     val env = RvEnv(p, ctx, tv, density.density, density.fontScale, conf.screenWidthDp < 420, parent, density, sig,
         cs.primary.toArgb(), cs.onSurface.toArgb(), cs.onPrimary.toArgb(), cs.error.toArgb(), contentCol, arrowCol)
     var menuRow by remember { mutableStateOf<RR?>(null) }

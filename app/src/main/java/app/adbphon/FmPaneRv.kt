@@ -480,7 +480,7 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
     val cs = MaterialTheme.colorScheme
     val arrowCol = treeArrowColor().toArgb()
     val contentCol = androidx.compose.material3.LocalContentColor.current.toArgb()
-    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}"
+    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}|${CustomFont.rev}"
     val env = RvEnv(p, ctx, tv, density.density, density.fontScale, conf.screenWidthDp < 420, parent, density, sig, cs.primary.toArgb(), cs.onSurface.toArgb(), cs.onPrimary.toArgb(), cs.error.toArgb(), contentCol, arrowCol)
     var menuX by remember { mutableStateOf(0) }; var menuY by remember { mutableStateOf(0) }; var menuW by remember { mutableStateOf(0) }; var menuH by remember { mutableStateOf(0) }
     val adRef = remember { arrayOfNulls<PaneAdapter>(1) }

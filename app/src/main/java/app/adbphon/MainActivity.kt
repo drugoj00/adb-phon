@@ -366,7 +366,6 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
     remember(scaleCfg.densityDpi, scaleCfg.screenWidthDp, scaleCfg.screenHeightDp, scaleCfg.fontScale, scaleCfg.uiMode) { AppScale.updateAuto(baseCtx); 0 }
     val dark = when (vm.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val fullNow = AppFull.on
-    FullRotateButton(fullNow && baseCtx is ComponentActivity)
     SideEffect {
         (baseCtx as? ComponentActivity)?.window?.let { w ->
             WindowCompat.getInsetsController(w, w.decorView).apply {
@@ -715,6 +714,9 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                 }
             }
         }
+        // 01.12.2026 (4PDA wad72, пост 146291533): кнопка поворота вызывается внутри темы программы (до темы бралась стандартная светлая схема).
+        // Стоит после Surface: рисуется поверх экрана, но в том же окне, иначе «ОК» пульта и Enter до неё не доходят.
+        FullRotateButton(fullNow && baseCtx is ComponentActivity)
         }
     }
     }

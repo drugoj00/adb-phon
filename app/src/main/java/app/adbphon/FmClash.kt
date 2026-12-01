@@ -1,5 +1,12 @@
 package app.adbphon
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -382,13 +389,13 @@ fun DeleteDialog(d: FmDlg.Delete, close: () -> Unit) {
  * окно перед копированием и переносом: откуда и куда, сколько объектов, галочка «Переместить (вместо копирования)», что делать с совпадающими именами,
  * «Больше не спрашивать» (включить обратно: Настройки → Файлы → «Подтверждать копирование и перенос»). Кнопка «Выполнить» в фокусе, «Отмена» рядом.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TransferConfirmDialog(d: FmDlg.TransferConfirm, close: () -> Unit) {
     val tv = Marq.tv
     val k = if (tv) 1.2f else 1f
     val cctx = androidx.compose.ui.platform.LocalContext.current
     val okFocus = remember { FocusRequester() }
-    var move by remember { mutableStateOf(d.move) }
     var pol by remember { mutableStateOf(0) }   // 0 спросить, 1 пропустить, 2 заменить, 3 оставить оба
     var allOn by remember { mutableStateOf(true) }
     // 20.11.2026 (владелица: «блок с кнопками появляется только если есть такое имя»): имена, которые уже лежат в папке назначения; null: проверка идёт
@@ -398,20 +405,35 @@ fun TransferConfirmDialog(d: FmDlg.TransferConfirm, close: () -> Unit) {
             d.names.map { it.substringAfterLast('/') }.distinct().filter { n -> runCatching { FmIo.exists(d.dst, FmIo.join(d.dst.path, n)) }.getOrDefault(false) }
         }
     }
-    FmDialogFrame(close) {
+    FmDialogFrame(close, enterFocus = okFocus) {
         val bs = if (tv) 76.dp else 64.dp
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DropIconButton(if (move) Icons.Filled.DriveFileMove else Icons.Filled.ContentCopy, stringResource(R.string.tc_do), MaterialTheme.colorScheme.primary, bs, Modifier.weight(1f).focusRequester(okFocus), shortLabel = stringResource(R.string.tc_do)) {
-                close()
-                val many = (clash?.size ?: 0) >= 2
-                val eff = if (clash.isNullOrEmpty() || (many && !allOn)) 0 else pol
-                d.go(move, when (eff) { 1 -> CAct.SKIP; 2 -> CAct.REPLACE; 3 -> CAct.RENAME; else -> null })
+        // 01.12.2026 (4PDA wad72, пост 146275841): «слева скопировать, справа переместить, а внизу отмена»; кнопки сверху, чтобы были видны без прокрутки
+        fun run(mv: Boolean) {
+            close()
+            val many = (clash?.size ?: 0) >= 2
+            val eff = if (clash.isNullOrEmpty() || (many && !allOn)) 0 else pol
+            d.go(mv, when (eff) { 1 -> CAct.SKIP; 2 -> CAct.REPLACE; 3 -> CAct.RENAME; else -> null })
+        }
+        // «Назад» на пульте закрывает окно с первого нажатия (без этого первое нажатие только уводит выделение из группы)
+        val backCloses = Modifier.onPreviewKeyEvent { e ->
+            if (e.key != Key.Back) false else { if (e.type == KeyEventType.KeyUp) close(); true }
+        }
+        // 01.12.2026: в ландшафте варианты при занятом имени лежат ниже края окна; после выбора окно само возвращается к кнопкам
+        val buttonsView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val viewScope = androidx.compose.runtime.rememberCoroutineScope()
+        fun choose(v: Int) { pol = v; viewScope.launch { buttonsView.bringIntoView() } }
+        Column(backCloses.bringIntoViewRequester(buttonsView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DropIconButton(Icons.Filled.ContentCopy, stringResource(R.string.tc_b_copy), MaterialTheme.colorScheme.primary, bs,
+                    Modifier.weight(1f).then(if (!d.move) Modifier.focusRequester(okFocus) else Modifier), shortLabel = stringResource(R.string.tc_b_copy)) { run(false) }
+                DropIconButton(Icons.Filled.DriveFileMove, stringResource(R.string.tc_b_move), MaterialTheme.colorScheme.primary, bs,
+                    Modifier.weight(1f).then(if (d.move) Modifier.focusRequester(okFocus) else Modifier), shortLabel = stringResource(R.string.tc_b_move)) { run(true) }
             }
-            DropIconButton(Icons.Filled.Close, stringResource(R.string.btn_cancel), cfGrey, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.btn_cancel), onClick = close)
+            DropIconButton(Icons.Filled.Close, stringResource(R.string.btn_cancel), cfGrey, bs, Modifier.fillMaxWidth(), shortLabel = stringResource(R.string.btn_cancel), onClick = close)
         }
         LaunchedEffect(Unit) { focusSafely(okFocus) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            T(stringResource(if (move) R.string.tc_t_move else R.string.tc_t_copy), 19f * k, weight = FontWeight.SemiBold, maxLines = 2)
+            T(stringResource(R.string.tc_t_both), 19f * k, weight = FontWeight.SemiBold, maxLines = 2)
             T(stringResource(R.string.tc_from, d.from), 14f * k, maxLines = 3, list = true, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
             T(stringResource(R.string.tc_to, d.to), 14f * k, maxLines = 3, list = true, weight = FontWeight.SemiBold)
             T(if (d.sizeBytes > 0) stringResource(R.string.tc_count_size, d.count, fmSize(d.sizeBytes)) else stringResource(R.string.tc_count, d.count), 13f * k, maxLines = 2, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
@@ -420,19 +442,15 @@ fun TransferConfirmDialog(d: FmDlg.TransferConfirm, close: () -> Unit) {
             for (n in d.names.take(4)) T(NameWrap.fmt(n.substringAfterLast('/')), 14f * k, list = true, maxLines = 2)
             if (d.names.size > 4) T(stringResource(R.string.fm_drop_and_more, d.names.size - 4), 13f * k, color = MaterialTheme.colorScheme.primary)
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { move = !move }, verticalAlignment = Alignment.CenterVertically) {
-            BigCheckbox(move, { move = it })
-            T(stringResource(R.string.tc_move_check), 15f * k, maxLines = 3, weight = FontWeight.SemiBold)
-        }
         if (clash == null) T(stringResource(R.string.tc_checking), 13f * k, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
         else if (clash!!.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             T(stringResource(R.string.tc_exists, clash!!.take(4).joinToString(", ") { shortMiddle(it, 28) } + (if (clash!!.size > 4) " +" + (clash!!.size - 4) else "")), 14f * k, maxLines = 4, weight = FontWeight.SemiBold, color = cfOrange)
             T(stringResource(R.string.tc_conflict), 13f * k, maxLines = 2, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
             EqChoices(listOf(
-                EqChoice(stringResource(R.string.tc_c_ask), pol == 0) { pol = 0 },
-                EqChoice(stringResource(R.string.cf_b_skip), pol == 1) { pol = 1 },
-                EqChoice(stringResource(R.string.cf_b_replace), pol == 2) { pol = 2 },
-                EqChoice(stringResource(R.string.tc_c_both), pol == 3) { pol = 3 },
+                EqChoice(stringResource(R.string.tc_c_ask), pol == 0) { choose(0) },
+                EqChoice(stringResource(R.string.cf_b_skip), pol == 1) { choose(1) },
+                EqChoice(stringResource(R.string.cf_b_replace), pol == 2) { choose(2) },
+                EqChoice(stringResource(R.string.tc_c_both), pol == 3) { choose(3) },
             ), perRow = 2)
             if (clash!!.size >= 2 && pol != 0) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { allOn = !allOn }, verticalAlignment = Alignment.CenterVertically) {
                 BigCheckbox(allOn, { allOn = it })

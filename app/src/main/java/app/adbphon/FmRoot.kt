@@ -1588,8 +1588,8 @@ internal object RootSelOps {
         val par = fl.map { it.parentId }
         // 9.3: папка-приёмник: последняя раскрытая папка другой панели (дерево) или её текущая папка (список); 10.0: папки нет, окно выбора папки
         val dst: FmRootCfg.Dst? = if (o.root) (FmRootCfg.destFor(o) ?: run {
-            Fm.dlg = FmDlg.PickTarget(move0, groups.values.map { g -> pseudo(g[0], g[0].parentPath) to g.map { it.name } }) { afterJobs(par) }
-            FmRootCfg.sel.clear(); return
+            Fm.dlg = FmDlg.PickTarget(move0, groups.values.map { g -> pseudo(g[0], g[0].parentPath) to g.map { it.name } }, onGo = { FmRootCfg.sel.clear() }) { afterJobs(par) }
+            return
         }) else null
         val toLabel = dst?.label() ?: Fm.pathLabel(o, o.src, o.path)
         Fm.askTransfer(move0, groupsFrom(groups.values), toLabel, fl.map { it.name }, 0L, dst?.pane() ?: o, null) { move, pol ->
@@ -1611,12 +1611,13 @@ internal object RootSelOps {
         // 20.11.2026: перед копированием и переносом окно подтверждения (настройка «Подтверждать копирование и перенос», по умолчанию включена)
         val bytes = names.sumOf { n -> p.items.firstOrNull { it.name == n }?.takeIf { !it.isDir }?.size ?: 0L }
         val from = Fm.pathLabel(p, p.src, p.path)
-        if (!o.root) { Fm.askTransfer(move, from, Fm.pathLabel(o, o.src, o.path), names, bytes, o, p) { mv, pol -> Fm.copyMove(mv, p, o, names, policy = pol) }; return }
+        if (!o.root) { Fm.askTransfer(move, from, Fm.pathLabel(o, o.src, o.path), names, bytes, o, p) { mv, pol -> Fm.copyMove(mv, p, o, names, policy = pol); Fm.unmark(p, names) }; return }
         val dst = FmRootCfg.destFor(o) ?: run { Fm.dlg = FmDlg.PickTarget(move, listOf(p to names)); return }
         Fm.askTransfer(move, from, dst.label(), names, bytes, dst.pane(), p) { mv, pol ->
             Fm.say(Fm.str(if (mv) R.string.pk_moving_to else R.string.pk_copying_to, dst.label()))
             val seq0 = Fm.jobSeq
             Fm.copyMove(mv, p, dst.pane(), names, policy = pol)
+            Fm.unmark(p, names)
             Fm.scope.launch { afterJobs(listOf(dst.node), seq0) }
         }
     }
@@ -1714,7 +1715,6 @@ internal fun RootSelBar(p: FmPane) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (files.isNotEmpty() && trash.isEmpty()) {
                 SelIcon(Icons.Filled.ContentCopy, R.string.sb_copy, MaterialTheme.colorScheme.primary) { transfer(false) }
-                SelIcon(Icons.Filled.DriveFileMove, R.string.sb_move, MaterialTheme.colorScheme.primary) { transfer(true) }
                 if (files.all { it.net == null }) SelIcon(Icons.Filled.Lock, R.string.perm_title, MaterialTheme.colorScheme.primary) {
                     Fm.dlg = FmDlg.Perms(FmPane(9, "/").also { it.src = "local" }, files.map { it.path.removePrefix("/") })
                 }
@@ -2201,11 +2201,12 @@ internal fun FmRootRowMenu(p: FmPane, r: RR, close: () -> Unit, pickIcon: () -> 
                 fun refresh(focusKey: String? = null) { val before = FmRootCfg.rowsOf(p.id); val ids = tg.map { it.parentId } + (if (e.isDir) listOf(e.key) else emptyList()); Fm.scope.launch { kotlinx.coroutines.delay(600); var wn = 0; while (wn < 400 && (Fm.dlg is FmDlg.Rename || Fm.dlg is FmDlg.NewFolder || Fm.dlg is FmDlg.NewFile)) { kotlinx.coroutines.delay(300); wn++ }; kotlinx.coroutines.delay(if (wn > 0) 700L else 1900L); ids.distinct().forEach { FmRootCfg.kidErr.remove(it); FmRootCfg.stale.add(it) }; CloudTrash.ver++; FmRootCfg.focusRowLater(focusKey); FmRootCfg.focusRenamed(p.id, before) } }
                 fun transfer(move: Boolean) {
                     val o = Fm.panes[1 - p.id]
-                    val dst: FmRootCfg.Dst? = if (o.root) (FmRootCfg.destFor(o) ?: run { Fm.dlg = FmDlg.PickTarget(move, tg.groupBy { it.parentPath }.map { (pp, g) -> pane(pp) to g.map { it.name } }) { refresh() }; return }) else null
+                    val dst: FmRootCfg.Dst? = if (o.root) (FmRootCfg.destFor(o) ?: run { Fm.dlg = FmDlg.PickTarget(move, tg.groupBy { it.parentPath }.map { (pp, g) -> pane(pp) to g.map { it.name } }, onGo = { tg.forEach { FmRootCfg.sel.remove(it.key) } }) { refresh() }; return }) else null
                     val toLbl = dst?.label() ?: Fm.pathLabel(o, o.src, o.path)
                     val fromLbl = Fm.pathLabel(pane(tg[0].parentPath), "local", tg[0].parentPath)
                     Fm.askTransfer(move, fromLbl, toLbl, tg.map { it.name }, 0L, dst?.pane() ?: o, null) { mv, pol ->
                         dst?.let { Fm.say(Fm.str(if (mv) R.string.pk_moving_to else R.string.pk_copying_to, it.label())) }
+                        tg.forEach { FmRootCfg.sel.remove(it.key) }
                         Fm.scope.launch {
                             for ((pp, g) in tg.groupBy { it.parentPath }) { Fm.copyMove(mv, pane(pp), dst?.pane() ?: o, g.map { it.name }, policy = pol); kotlinx.coroutines.delay(700); while (Fm.dlg is FmDlg.Conflict) kotlinx.coroutines.delay(300) }
                             RootSelOps.afterJobs(tg.map { it.parentId } + listOfNotNull(dst?.node))
@@ -2219,6 +2220,7 @@ internal fun FmRootRowMenu(p: FmPane, r: RR, close: () -> Unit, pickIcon: () -> 
                 item(R.string.fm_delete) { val nb = FmRootCfg.neighborOf(tg.map { "t:" + it.key }.toSet()); Fm.askDelete(pane("/"), rel); refresh(nb) }
                 if (!multiSel && !e.isDir) item(R.string.fm_open_in_system) { ApkInstall.showPicker(pane(e.parentPath), FmItem(e.name, false, 0L, "")) }   // 24.11.2026: окно «Открыть через…» (и «Сбросить» запомненного) доступно и на корневом экране
                 if (!multiSel) item(R.string.fm_rename) { Fm.dlg = FmDlg.Rename(pane(e.parentPath), e.name); refresh() }
+                if (!multiSel && !e.isDir && e.name.substringAfterLast('.').lowercase() in CustomFont.EXTENSIONS) item(R.string.font_use) { CustomFont.installFromPath(e.path) }
                 if (!multiSel) item(R.string.fm_duplicate) {
                     val dot = e.name.lastIndexOf('.')
                     val nn = if (dot > 0 && !e.isDir) e.name.substring(0, dot) + " (1)" + e.name.substring(dot) else e.name + " (1)"
@@ -2229,8 +2231,8 @@ internal fun FmRootRowMenu(p: FmPane, r: RR, close: () -> Unit, pickIcon: () -> 
                 item(R.string.perm_title) { Fm.dlg = FmDlg.Perms(pane("/"), rel) }
                 item(R.string.fm_make_archive) { Fm.dlg = FmDlg.MakeArchive(pane(e.parentPath), tg.filter { it.parentPath == e.parentPath }.map { it.name }) }
                 if (!multiSel && !e.isDir && e.name.substringAfterLast('.').lowercase() in setOf("apks", "xapk", "apkm")) item(R.string.rp_menu) { Fm.repackFile(pane(e.parentPath), FmItem(e.name, false, 0, ""), Fm.panes[1 - p.id]) }
-                item(R.string.copy_name) { copyText(ctx, tg.joinToString("\n") { it.name }) }
-                item(R.string.fm_copy_path) { copyText(ctx, tg.joinToString("\n") { it.path }) }
+                item(R.string.copy_name) { copyText(ctx, tg.joinToString("\n") { it.name }); tg.forEach { FmRootCfg.sel.remove(it.key) } }
+                item(R.string.fm_copy_path) { copyText(ctx, tg.joinToString("\n") { it.path }); tg.forEach { FmRootCfg.sel.remove(it.key) } }
                 item(R.string.fm_new_folder) { Fm.dlg = FmDlg.NewFolder(dir); refresh() }
                 item(R.string.fm_new_file) { Fm.dlg = FmDlg.NewFile(dir); refresh() }
                 item(R.string.fm_new_zip) { Fm.dlg = FmDlg.NewZip(dir); refresh() }

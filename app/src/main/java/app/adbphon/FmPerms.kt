@@ -126,7 +126,7 @@ fun FmPermsDialog(p: FmPane, names: List<String>, close: () -> Unit) {
                 scope.launch {
                     val res = FmIo.applyPerms(p, paths, octal.padStart(3, '0'), if (changedOwner) owner else "", if (changedOwner) group else "", recursive)
                     busy = false
-                    if (res == null) { Fm.say(Fm.str(R.string.perm_done)); Fm.load(p, p.path, remember = false); close() } else err = res
+                    if (res == null) { Fm.say(Fm.str(R.string.perm_done)); Fm.unmark(p, names); Fm.load(p, p.path, remember = false); close() } else err = res
                 }
             }, enabled = !loading && !failed && !busy && octal.isNotEmpty()) { Text(stringResource(R.string.fm_apply)) }
         },

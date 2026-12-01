@@ -332,7 +332,7 @@ fun AppMenuItems(p: FmPane, f: FmItem, other: FmPane, copy: Boolean = true, clos
     if (bk != null) {
         // сохранённая копия APK: установить, копировать (экспорт), удалить навсегда
         item(R.string.ap_install_copy) { scope.launchSay { AppActions.installCopy(bk) } }
-        if (copy) item(R.string.fm_copy) { Fm.copyMove(false, p, other, listOf(f.name)) }
+        if (copy) item(R.string.fm_copy) { Fm.copyMove(false, p, other, listOf(f.name)); Fm.unmark(p, listOf(f.name)) }
         item(R.string.ap_forget) {
             Fm.dlg = FmDlg.AppAsk(R.string.ap_forget, Fm.str(R.string.ap_forget_q, f.name.substringBefore(" ·")), R.string.ap_forget) {
                 if (AppCopies.delete(bk)) { AppActions.refresh(); Fm.str(R.string.ap_done) } else Fm.str(R.string.ap_copy_gone)
@@ -358,7 +358,7 @@ fun AppMenuItems(p: FmPane, f: FmItem, other: FmPane, copy: Boolean = true, clos
     }
     item(R.string.ap_info) { AppActions.info(pkg) }
     if (ApkInstall.installedStores(Fm.sctx).isNotEmpty()) item(R.string.inst_market) { ApkInstall.openMarketPkg(pkg) }
-    if (copy) item(R.string.fm_copy) { Fm.copyMove(false, p, other, listOf(f.name)) }
+    if (copy) item(R.string.fm_copy) { Fm.copyMove(false, p, other, listOf(f.name)); Fm.unmark(p, listOf(f.name)) }
     if (!removed) item(R.string.rp_menu_app) { Fm.repackApp(p, other, pkg, label) }
     if (!removed) item(R.string.ap_uninstall) {
         if (system) Fm.dlg = FmDlg.AppConfirm(Fm.str(R.string.ap_warn_system, f.name.substringBefore(" (")), pkg) else scope.launchSay { AppActions.uninstall(pkg, false) }

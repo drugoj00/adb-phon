@@ -108,6 +108,7 @@ object UiPrefs {
         val p = sp(ctx)
         // 27.11.2026 (wad72, 4PDA p=146226768): выключенный узкий шрифт после перезапуска включался снова: выбор не читался
         narrow = p.getBoolean("narrow_font", true)
+        CustomFont.init(ctx)
         thumbs = p.getBoolean("thumbs", true)
         apkIcons = p.getBoolean("apk_icons", true)
         arrowMode = p.getInt("arrow_mode", 0).coerceIn(0, 3)
@@ -154,9 +155,9 @@ object UiPrefs {
     fun setOpenAs(ctx: Context, cat: String, v: String) { openAs[cat] = v; sp(ctx).edit().putString("open_as_$cat", v).apply() }
 
     /** Узкий системный шрифт того же размера: в строку помещается больше текста. null: обычный. */
-    val listFont: FontFamily? get() = if (narrow) CondFont else null
+    val listFont: FontFamily? get() = CustomFont.family ?: if (narrow) CondFont else null
     /** 10.5: жирное начертание узкого шрифта (семейство из готового шрифта не меняет толщину само). */
-    val listFontBold: FontFamily? get() = if (narrow) CondFontBold else null
+    val listFontBold: FontFamily? get() = CustomFont.familyBold ?: if (narrow) CondFontBold else null
 }
 
 /** Цвет стрелок раскрытия папок по настройке «Цвет стрелок у папок». */
@@ -891,7 +892,7 @@ fun FilesLookSection() {
     FilesBgMusicSetting(); FilesWifiAutoSetting(); FilesThumbsSetting()
     InstallerDefaultSetting()   // 10.0: «Установщик по умолчанию» вместо «Спрашивать, чем устанавливать»
     CloudModuleSetting(); CloudModuleAutoSetting(); CloudBgSetting()
-    NarrowFontSetting()
+    NarrowFontSetting(); CustomFontSetting()
     FilesOpenAsSetting(); FilesDirTapSetting(); FilesFolderColorSetting(); FilesTypeIconsSetting()
 }
 

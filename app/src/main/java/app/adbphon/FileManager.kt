@@ -214,6 +214,8 @@ class FmPane(val id: Int, start: String) {
     val selIdx: androidx.compose.runtime.State<SelIndex> = androidx.compose.runtime.derivedStateOf { SelIndex(selected) }
     var menuFor by mutableStateOf<String?>(null)
     var scrollToName by mutableStateOf<String?>(null)
+    /** Отмечать ли найденный элемент после прокрутки: да для поиска и восстановления панели, нет после действий с файлами. */
+    var scrollMark = true
     /** 10.2 (58): место прокрутки списка (папка, первая видимая строка, сдвиг): возвращается при смене вкладок и повороте. */
     @Volatile var scrollPath = ""
     @Volatile var scrollIdx = 0
@@ -297,7 +299,7 @@ sealed class FmDlg {
     class TransferConfirm(val move: Boolean, val from: String, val to: String, val count: Int, val names: List<String>, val sizeBytes: Long, val dst: FmPane?, val src: FmPane?, val go: (Boolean, CAct?) -> Unit) : FmDlg()
     /** 20.11.2026: «⋯» на боковой панели: список кнопок, которых сейчас нет на панели; нажатие добавляет кнопку. */
     class AddButton : FmDlg()
-    class PickTarget(val move: Boolean, val jobs: List<Pair<FmPane, List<String>>>, val after: suspend () -> Unit = {}) : FmDlg()
+    class PickTarget(val move: Boolean, val jobs: List<Pair<FmPane, List<String>>>, val onGo: () -> Unit = {}, val after: suspend () -> Unit = {}) : FmDlg()
     class Storage : FmDlg()
     class WifiServer(val dir: String) : FmDlg()
     class WifiDev(val conn: NetConn?, val host: String, val name: String, val authFailed: Boolean = false) : FmDlg()
@@ -437,7 +439,7 @@ object Fm {
     }
 
     // ---------- загрузка ----------
-    fun load(p: FmPane, path: String = p.path, remember: Boolean = true, pick: String? = null) {
+    fun load(p: FmPane, path: String = p.path, remember: Boolean = true, pick: String? = null, mark: Boolean = true) {
         if (!atTrashRoot(p, path)) p.cloudView = "drive"
         p.parked = null; p.parkedErr = null
         val myGen = ++p.loadGen
@@ -475,7 +477,7 @@ object Fm {
                     p.src = "adb"; p.auto = true
                     continue
                 }
-                catch (e: ArcNeedPassword) { (p.smb as? ArchiveFs)?.let { a -> dlg = FmDlg.ArcPass(a.file, a) { a.invalidate(); load(p, path, remember, pick) } }; err = str(R.string.arc_need_password); break }
+                catch (e: ArcNeedPassword) { (p.smb as? ArchiveFs)?.let { a -> dlg = FmDlg.ArcPass(a.file, a) { a.invalidate(); load(p, path, remember, pick, mark) } }; err = str(R.string.arc_need_password); break }
                 catch (e: Throwable) {
                     // соединение ADB ещё поднимается: подождать и повторить
                     if (++tries <= 4 && p.src == "adb" && e.message?.contains("connect()") == true) { delay(600); continue }
@@ -490,7 +492,7 @@ object Fm {
             p.selected = if (fromCache) p.selected.filter { n -> list.any { it.name == n } }.toSet() else emptySet(); p.lastName = pick
             if (AppLog.enabled) Thumbs.logList("список(" + p.src + ")", path, list.count { !it.isDir && (it.ext == "apk" || it.ext == "apks" || it.ext == "xapk" || it.ext == "apkm") })
             if (remember) fmLeaveRoot(p)
-            pick?.let { p.scrollToName = it }
+            pick?.let { p.scrollMark = mark; p.scrollToName = it }
             if (p.src != "smb") addHistory(path)
             // открытая папка запоминается при КАЖДОМ переходе (в том числе внутри сетевых источников)
             runCatching {
@@ -1099,7 +1101,7 @@ object Fm {
                 null
             } catch (e: ArcUnsupported) { e.message } finally { stage?.deleteRecursively() }
         }
-        load(p, remember = false, pick = outName)
+        load(p, remember = false, pick = outName, mark = false)
     }
 
     /**
@@ -1349,6 +1351,20 @@ object Fm {
         dlg = FmDlg.TransferConfirm(move, from, to, names.size, names, sizeBytes, dst, src, go)
     }
 
+    /**
+     * 01.12.2026 (4PDA wad72, пост 146275841): отметка снимается после выполненного действия. Снимается только с тех файлов и папок,
+     * над которыми действие выполнено: и в списке панели, и в дереве «Источников». Отмена в окне запроса отметки не трогает.
+     */
+    fun unmark(p: FmPane, names: Collection<String>) {
+        if (names.isEmpty()) return
+        val set = names.toHashSet()
+        if (p.selected.any { it in set }) p.selected = p.selected - set
+        if (p.src != "local" && !(p.src == "smb" && p.net != null)) return
+        val full = set.mapTo(HashSet()) { join(p.path, it).trimEnd('/') }
+        FmRootCfg.sel.entries.filter { (_, e) -> e.ti == null && e.fi == null && (e.net == null) == (p.src == "local") && e.path.trimEnd('/') in full }
+            .map { it.key }.forEach { FmRootCfg.sel.remove(it) }
+    }
+
     fun copyMove(move: Boolean, src: FmPane, dst: FmPane, names: List<String>, acts: Map<String, CAct>? = null, newName: String? = null, noRepack: Boolean = false, policy: CAct? = null) {
         if (names.isEmpty()) return
         // 10.0: набор APK-частей (base + config.*), например папка из /data/app: сначала спросить формат результата
@@ -1449,6 +1465,7 @@ object Fm {
     fun reloadCloud(host: String) { scope.launch { panes.forEach { pp -> if (pp.src == "smb" && pp.smb !is ArchiveFs && pp.net?.let { NetTrash.rid(it) } == host) load(pp, remember = false) } } }
 
     fun delete(p: FmPane, names: List<String>) = scope.launch {
+        unmark(p, names)
         (p.smb as? ArchiveFs)?.takeIf { p.src == "smb" }?.let { a ->
             runJob(str(R.string.fm_deleting), listOf(names.joinToString(", ")), false) { _, _ -> try { withContext(Dispatchers.IO) { a.delete(names.map { join(p.path, it) }) }; null } catch (e: Throwable) { FmIo.nice(e) } }
             load(p, remember = false); return@launch
@@ -1505,17 +1522,18 @@ object Fm {
 
     fun rename(p: FmPane, name: String, newName: String) = scope.launch {
         if (newName.isBlank() || '/' in newName || newName == name) return@launch
+        unmark(p, listOf(name))
         // регистр: переименование «a.txt» в «A.TXT» на FAT указывает на тот же файл, это допустимо; любое другое существующее имя занято
         if (!newName.equals(name, ignoreCase = true) && FmIo.exists(p, join(p.path, newName))) { say(str(R.string.fm_error, str(R.string.fm_err_exists))); return@launch }
         FmIo.rename(p, join(p.path, name), join(p.path, newName))?.let { say(str(R.string.fm_error, it)) }
-        load(p, remember = false, pick = newName)
+        load(p, remember = false, pick = newName, mark = false)
     }
 
     fun mkdir(p: FmPane, name: String) = mkdirIn(p, p.path, name)
 
     /** После создания внутри [dir]: текущая папка перечитывается с выбором нового элемента, вложенная раскрывается и подгружается. */
     private suspend fun afterCreate(p: FmPane, dir: String, pick: String) {
-        if (dir.trimEnd('/') == p.path.trimEnd('/')) { load(p, remember = false, pick = pick); return }
+        if (dir.trimEnd('/') == p.path.trimEnd('/')) { load(p, remember = false, pick = pick, mark = false); return }
         p.kids.remove(dir)
         if (dir !in p.expanded) { p.expanded.add(dir); saveExpanded(p) }
         loadKids(p, dir)
@@ -2111,9 +2129,10 @@ object Fm {
     }
 
     fun makeArchive(p: FmPane, names: List<String>, outName: String) = scope.launch {
+        unmark(p, names)
         val out = if (outName.endsWith(".tar.gz") || outName.endsWith(".tgz")) outName else "$outName.tar.gz"
         runJob(str(R.string.fm_packing), listOf(out)) { FmIo.makeTar(p, names, out) }
-        load(p, remember = false, pick = out)
+        load(p, remember = false, pick = out, mark = false)
     }
 
     val quick = listOf("/sdcard", "/sdcard/Download", "/sdcard/DCIM", "/sdcard/Android/data", "/data/local/tmp")
@@ -2334,6 +2353,12 @@ object FmButtons {
         sp(ctx).edit().putBoolean("twin_shown", true).apply()
         show(ctx, key(ctx, R.string.fm_same))
     }
+    /** 01.12.2026: «Копия» и «Перенос» стали одной кнопкой. Если на панели был только «Перенос», показываем общую кнопку (один раз). */
+    fun mergeCopyMoveOnce(ctx: Context) {
+        if (sp(ctx).getBoolean("copy_move_merged", false)) return
+        sp(ctx).edit().putBoolean("copy_move_merged", true).apply()
+        if ("fm_b_copy" in hidden && "fm_b_move" !in hidden && !Marq.tv) show(ctx, "fm_b_copy")
+    }
     fun applyDefaults(ctx: Context, allKeys: List<String>, mainKeys: Set<String>) {
         if (!migrate) return
         migrate = false
@@ -2457,6 +2482,7 @@ private fun rememberFmActions(): List<FmAction> {
     val allA = rememberFmActionsAll()
     FmButtons.applyDefaults(c, allA.map { FmButtons.key(c, it.label) }, fmMainLabels.map { FmButtons.key(c, it) }.toSet())
     FmButtons.showTwinOnce(c)
+    FmButtons.mergeCopyMoveOnce(c)
     val hid = FmButtons.hidden
     return FmButtons.ordered(c, allA).filter { FmButtons.key(c, it.label) !in hid }
 }
@@ -2476,8 +2502,8 @@ fun rememberFmActionsAll(): List<FmAction> {
         FmAction(Icons.Filled.ArrowUpward, R.string.fm_up) { Fm.up(p) },
         FmAction(Icons.Filled.DragHandle, R.string.fm_same) { Fm.sameInOther(p) },
         FmAction(Icons.Filled.Refresh, R.string.fm_refresh) { if (p.root) FmRootCfg.refreshAll(Fm.sctx) else Fm.load(p, remember = false) },
+        // 01.12.2026 (4PDA wad72, пост 146275841): одна кнопка; копировать или переместить выбирается в окне запроса
         FmAction(Icons.Filled.ContentCopy, R.string.fm_b_copy, sel) { if (rootSel) RootSelOps.transfer(p, false) else RootSelOps.fromList(p, false) },
-        FmAction(Icons.Filled.DriveFileMove, R.string.fm_b_move, sel) { if (rootSel) RootSelOps.transfer(p, true) else RootSelOps.fromList(p, true) },
         FmAction(Icons.Filled.DeleteOutline, R.string.fm_delete, sel, tint = deleteRed()) { if (rootSel) RootSelOps.deleteFiles() else Fm.askDelete(p, Fm.targets(p)) },
         FmAction(Icons.Filled.Edit, R.string.fm_b_rename, renameOk) { Fm.dlg = FmDlg.Rename(p, Fm.targets(p).first()) },
         FmAction(Icons.Filled.CreateNewFolder, R.string.fm_new_folder, Fm.canCreate(p) || p.smb is CloudFs) { Fm.dlg = FmDlg.NewFolder() },
@@ -2547,10 +2573,10 @@ fun MqText(text: String, active: Boolean, modifier: Modifier = Modifier, fontSiz
 /** 14.0: набор считается один раз для телефона и один раз для приставки (раньше каждое обращение строило пять множеств, а обращений на каждую перекомпоновку колонки кнопок десятки). */
 private val fmMainLabelsCache = arrayOfNulls<Set<Int>>(2)
 /** Главные кнопки узкой колонки (остальные в «Ещё»). */
-private val fmMainLabels: Set<Int> get() = fmMainLabelsCache[if (Marq.tv) 1 else 0] ?: ((setOf(R.string.fm_up, R.string.fm_same, R.string.fm_b_copy, R.string.fm_b_move, R.string.fm_delete, R.string.fm_b_rename,
+private val fmMainLabels: Set<Int> get() = fmMainLabelsCache[if (Marq.tv) 1 else 0] ?: ((setOf(R.string.fm_up, R.string.fm_same, R.string.fm_b_copy, R.string.fm_delete, R.string.fm_b_rename,
     R.string.fm_new_folder, R.string.fm_new_file, R.string.fm_select_all, R.string.fm_sort, R.string.fm_search, R.string.fm_storage) -
-    // 9.2: на приставке шапка панели в три строки, поэтому «Перенести» и «Места» уходят в «Ещё» (функции остаются там)
-    (if (Marq.tv) setOf(R.string.fm_b_move, R.string.fm_storage, R.string.fm_b_copy) else emptySet())) +
+    // 9.2: на приставке шапка панели в три строки, поэтому «Копия / перенос» и «Места» уходят в «Ещё» (функции остаются там)
+    (if (Marq.tv) setOf(R.string.fm_storage, R.string.fm_b_copy) else emptySet())) +
     // 24.11.2026: по умолчанию на приставке 14 кнопок + «Ещё» на всю ширину = 8 рядов без прокрутки (Копия, ZIP-архив и Инверсия остаются в «Ещё»: слово владелицы про Копию)
     // на приставке экран высокий и колонка внизу пустовала: добавляем ещё две частые кнопки (семь рядов помещаются без прокрутки)
     (if (Marq.tv) setOf(R.string.fm_refresh, R.string.fm_play, R.string.fm_wifi_server, R.string.fm_hidden, R.string.sort_title, R.string.fm_select_none) else emptySet())).also { fmMainLabelsCache[if (Marq.tv) 1 else 0] = it }
@@ -3116,7 +3142,8 @@ private fun FmPaneView(p: FmPane, modifier: Modifier, volsRow: Boolean = true) {
                 val g = items.firstOrNull { it.name == n }?.let { cfgNow.groupOf(it.isDir, it.ext).ch.toString() }
                 if (g != null && g in p.collapsed) { p.collapsed.remove(g); return@LaunchedEffect }
             }
-            if (i >= 0) goTo(i); p.selected = setOf(n); p.scrollToName = null
+            // 01.12.2026: после переименования, архива и создания новый элемент только показывается, отметка на него не ставится
+            if (i >= 0) goTo(i); if (p.scrollMark) p.selected = setOf(n); p.scrollMark = true; p.scrollToName = null
         }
     }
     // 18.11.2026 (владелица: «на приставке анимация переходов не работает»): на приставке/в ландшафте обе панели показаны разом,
@@ -3645,14 +3672,14 @@ private fun FmItemMenu(p: FmPane, f0: FmItem, node: TNode?) {
     val createDir = if (f.isDir) full else full.substringBeforeLast(Char(47)).ifEmpty { Char(47).toString() }
     LDropdownMenu(true, { p.menuFor = null }) {
         @Composable fun item(l: Int, on: Boolean = true, run: () -> Unit) = DropdownMenuItem({ Text(stringResource(l), fontSize = 14.sp, color = if (l == R.string.fm_delete) deleteRed() else androidx.compose.ui.graphics.Color.Unspecified) }, { p.menuFor = null; run() }, enabled = on)
-        if (p.src == "smb" && p.smb is AppsFs && !f.isDir && !multi) { AppMenuItems(p, f, o) { p.menuFor = null }; item(R.string.copy_name) { Fm.copyNames(listOf(f.name)) }; return@LDropdownMenu }
+        if (p.src == "smb" && p.smb is AppsFs && !f.isDir && !multi) { AppMenuItems(p, f, o) { p.menuFor = null }; item(R.string.copy_name) { Fm.copyNames(listOf(f.name)); Fm.unmark(p, listOf(f.name)) }; return@LDropdownMenu }
         if (p.src == "smb" && p.smb is AppsFs && multi) { AppBatchMenuItems(p, names.filter { n -> p.items.firstOrNull { it.name == n }?.isDir == false }, o) { p.menuFor = null }; return@LDropdownMenu }
         if (multi) Text(stringResource(R.string.fm_selected, names.size), Modifier.padding(horizontal = 12.dp, vertical = 2.dp), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         if (!multi) {
             item(R.string.fm_open) { if (f.isDir) { if (nested) Fm.load(p, node!!.path) else Fm.open(p, f.name) } else Fm.openFile(p, f) }
             if (!f.isDir) item(R.string.fm_open_in_system) { ApkInstall.showPicker(p, f) }
         }
-        item(R.string.fm_share, p.src != "adb") { Fm.share(p, names) }
+        item(R.string.fm_share, p.src != "adb") { Fm.share(p, names); Fm.unmark(p, names) }
         item(R.string.fm_copy) { RootSelOps.toOther(p, names, false) }
         item(R.string.fm_move) { RootSelOps.toOther(p, names, true) }
         item(R.string.fm_delete) { Fm.askDelete(p, names) }
@@ -3667,6 +3694,7 @@ private fun FmItemMenu(p: FmPane, f0: FmItem, node: TNode?) {
         HorizontalDivider()
         if (!multi && !f.isDir) item(R.string.fm_open_as) { Fm.dlg = FmDlg.OpenAs(p, f) }
         if (!multi && !f.isDir && f.ext == "apk") item(R.string.fm_install) { Fm.openFile(p, f) }
+        if (!multi && !f.isDir && p.src == "local" && f.ext in CustomFont.EXTENSIONS) item(R.string.font_use) { CustomFont.installFromPath(full) }
         if (!multi && !f.isDir && (f.ext == "apk" || ApkInstall.isBundle(f.ext)) && p.src == "local" && ApkInstall.installedStores(Fm.sctx).isNotEmpty()) item(R.string.inst_market) { ApkInstall.openMarket(p, f) }
         if (!multi && !f.isDir && f.ext in setOf("apks", "xapk", "apkm")) item(R.string.rp_menu) { Fm.repackFile(p, f) }
         if (!multi && !f.isDir && Fm.isArchive(f.name)) {
@@ -3687,8 +3715,8 @@ private fun FmItemMenu(p: FmPane, f0: FmItem, node: TNode?) {
             item(R.string.fm_to_bookmarks) { Fm.toggleBookmark(full) }
         }
         // 9.0: «Копировать имя» и «Копировать путь» есть в меню любого файла и папки в любой панели и источнике (для нескольких выбранных: по строке на каждый)
-        item(R.string.copy_name) { Fm.copyNames(names) }
-        item(R.string.fm_copy_path) { Fm.copyPaths(p, names) }
+        item(R.string.copy_name) { Fm.copyNames(names); Fm.unmark(p, names) }
+        item(R.string.fm_copy_path) { Fm.copyPaths(p, names); Fm.unmark(p, names) }
         HorizontalDivider()
         CreateMenu(p, createDir) { p.menuFor = null }
     }
@@ -3984,7 +4012,7 @@ private fun PickTargetDlg(d: FmDlg.PickTarget, close: () -> Unit) {
     }
     roots.forEach { walk(it.path, 0, it.label) }
     LAlertDialog(
-        onDismissRequest = close, title = { Text(stringResource(if (d.move) R.string.pk_move_to else R.string.pk_copy_to)) },
+        onDismissRequest = close, title = { Text(stringResource(R.string.pk_to)) },
         text = {
             Column {
                 Text(sel ?: stringResource(R.string.pk_pick), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -4010,9 +4038,16 @@ private fun PickTargetDlg(d: FmDlg.PickTarget, close: () -> Unit) {
             TextButton({
                 val to = sel ?: return@TextButton
                 close()
-                Fm.scope.launch {
-                    for ((sp, names) in d.jobs) { Fm.copyMoveTo(d.move, sp, base, "local", to, names); kotlinx.coroutines.delay(700); while (Fm.dlg is FmDlg.Conflict) kotlinx.coroutines.delay(300) }
-                    d.after()
+                // 01.12.2026: после выбора папки то же окно «Скопировать | Переместить» (раньше здесь копировалось без вопроса)
+                val dst = FmPane(9, to).also { it.src = "local" }
+                val first = d.jobs.first().first
+                val fromLbl = Fm.pathLabel(first, first.src, first.path) + if (d.jobs.size > 1) " (+" + (d.jobs.size - 1) + ")" else ""
+                Fm.askTransfer(d.move, fromLbl, Fm.pathLabel(dst, "local", to), d.jobs.flatMap { it.second }, 0L, dst, first.takeIf { d.jobs.size == 1 }) { mv, pol ->
+                    d.onGo()
+                    Fm.scope.launch {
+                        for ((sp, names) in d.jobs) { Fm.copyMove(mv, sp, dst, names, policy = pol); Fm.unmark(sp, names); kotlinx.coroutines.delay(700); while (Fm.dlg is FmDlg.Conflict) kotlinx.coroutines.delay(300) }
+                        d.after()
+                    }
                 }
             }, enabled = sel != null) { Text(stringResource(R.string.pk_here)) }
         },

@@ -7,12 +7,13 @@ import android.content.res.Configuration
 import android.provider.Settings
 import android.view.OrientationEventListener
 import android.view.Surface
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,14 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.delay
 
 /**
@@ -79,28 +77,43 @@ fun FullRotateButton(full: Boolean) {
         }
     }
     val rot = offer ?: return
-    LaunchedEffect(rot) { delay(7000); offer = null }
-    // 27.11.2026 (4PDA wad72, пост 146236023): вид как у кнопки смены панелей: серая с тонкой окантовкой, значок цвета её стрелки
+    val src = remember { MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    // пока кнопка выбрана пультом или клавиатурой, она не исчезает; фокус ушёл: отсчёт 7 секунд заново
+    LaunchedEffect(rot, focused) { if (!focused) { delay(7000); offer = null } }
+    // 27.11.2026 (4PDA wad72, пост 146236023): значок цвета стрелки кнопки смены панелей.
+    // 01.12.2026 (пользователь: «а нельзя сделать эту кнопку с прозрачным фоном?», затем «кнопку без рамки сделай»):
+    // ни заливки, ни окантовки, остаётся один значок; список под кнопкой виден. Чтобы значок читался поверх текста,
+    // под ним лежит узкая обводка цвета фона. Толстая рамка появляется только при фокусе пультом или клавиатурой.
     val cs = MaterialTheme.colorScheme
     val bg = cs.background
     val dark = (0.2126f * bg.red + 0.7152f * bg.green + 0.0722f * bg.blue) < 0.5f
     val purple = if (dark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
-    val src = remember { MutableInteractionSource() }
-    val focused by src.collectIsFocusedAsState()
     val shape = RoundedCornerShape(12.dp)
     val desc = stringResource(R.string.fs_rotate)
-    Popup(alignment = Alignment.BottomStart, offset = IntOffset(0, 0)) {
+    // 01.12.2026: «ОК» пульта и Enter не нажимали кнопку. Она была во всплывающем окне (Popup без фокуса ввода): клавиши шли в окно программы,
+    // а рамка фокуса на кнопке была ложной (такое окно само выделяет свой единственный элемент при первом нажатии клавиши).
+    // Теперь кнопка в окне программы: фокус один и настоящий. Пустая площадь Box касания не забирает.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+        val halo = bg.copy(alpha = .85f)
         Box(
+            // ни фона, ни рамки, но нажимается вся площадь 56 dp
             Modifier.padding(start = 16.dp, bottom = 80.dp).size(56.dp).clip(shape)
-                // кнопка лежит поверх списка, поэтому серый цвет смешан с фоном и не просвечивает
-                .background(cs.onSurface.copy(alpha = .14f).compositeOver(bg))
-                .border(if (focused) 3.dp else 1.dp, if (focused) purple else cs.outline.copy(alpha = .5f), shape)
-                .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClickLabel = desc) {
+                // только при фокусе пультом или клавиатурой; первая рамка рисуется поверх обводки цвета фона
+                .then(if (focused) Modifier.border(3.dp, purple, shape).border(5.dp, halo, shape) else Modifier)
+                // indication = null: ни при касании, ни в покое квадрат кнопки не подсвечивается
+                .clickable(interactionSource = src, indication = null, onClickLabel = desc) {
                     act.requestedOrientation = orientationFor(act, rot); offer = null
                 }
                 .semantics { contentDescription = desc },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.ScreenRotation, null, Modifier.size(30.dp), tint = purple) }
+        ) {
+            // обводка значка: тот же значок цвета фона, сдвинутый на 1,5 dp в восемь сторон
+            for ((dx, dy) in listOf(-1 to -1, 0 to -1, 1 to -1, -1 to 0, 1 to 0, -1 to 1, 0 to 1, 1 to 1)) {
+                Icon(Icons.Filled.ScreenRotation, null, Modifier.offset((dx * 1.5f).dp, (dy * 1.5f).dp).size(30.dp), tint = halo)
+            }
+            Icon(Icons.Filled.ScreenRotation, null, Modifier.size(30.dp), tint = purple)
+        }
     }
 }
 

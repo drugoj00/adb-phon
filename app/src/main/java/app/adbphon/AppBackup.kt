@@ -273,7 +273,7 @@ object AppBackup {
     }
 
     /** 26.11.2026: свои картинки звонков и рингтоны (filesDir/callpics, filesDir/ringtones): не настройки, но без них после восстановления выбор пустой. */
-    private val MEDIA_DIRS = listOf("callpics", "ringtones")
+    private val MEDIA_DIRS = listOf("callpics", "ringtones", "fonts")
     private const val MAX_MEDIA_FILE = 3L * 1024 * 1024
     private const val MAX_MEDIA_BYTES = 6L * 1024 * 1024
 
