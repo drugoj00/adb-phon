@@ -16,18 +16,19 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 26.0.** [ADB-phon-26.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 27.0.** [ADB-phon-27.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `31953fd94f80c6e1f077e344358a8241a46e39b0f60ca50227584e317485fc36`
+SHA-256: `c0aeb832b6b4c6c5a748dc93055153eec427642a55d2b1b5427be7de2427c8a6`
 
-## What's new in 26.0
+## What's new in 27.0
 
-- Android 17: fixed the list of apps with access and the repeated permission request
-- Fixed: apps were left without rights after rights sharing was turned off
-- New permission request window
-- Marks in one panel no longer prevent expanding folders in the other
-- The path at the top of a panel is kept after you leave and reopen the app and is shown on tap
-- Fixed: after restoring an old backup the "=" button came back to the side bar
+- Your own font for the file and app lists: from settings or by long pressing a font file
+- Copy and Move are now one button: the dialog has “Copy” on the left, “Move” on the right and “Cancel” below
+- The folder picker now also asks whether to copy or move
+- Marks are cleared from files and folders after the action is done
+- The screen rotation button has no background and no frame now: only the icon, the list under it stays visible
+- Fixed: the screen rotation button looked almost white in the dark theme
+- Fixed: the screen rotation button did not respond to the remote OK or the Enter key; now you can reach it with the arrows and press it
 - Bug fixes
 
 **Requirements and limits**
@@ -37,6 +38,7 @@ SHA-256: `31953fd94f80c6e1f077e344358a8241a46e39b0f60ca50227584e317485fc36`
 - “On-screen buttons” work through the accessibility service
 - Moving a backup with data to another device needs the same app signature
 - Video and music from archives, ADB devices and root are still copied first
+- Your own font: .ttf, .otf or .ttc files up to 3 MB; letters missing in the font are drawn with the normal font
 
 ## Features
 
@@ -64,7 +66,7 @@ SHA-256: `31953fd94f80c6e1f077e344358a8241a46e39b0f60ca50227584e317485fc36`
 - **Invitations.** Join a Tailscale network by an invitation from a PC. Another VPN is turned off for the duration of a session and restored afterwards. Invitations are sent from Android too.
 - **Shizuku compatibility.** Apps that support Shizuku get shell permissions through ADB-phon.
 - **Console.** Live terminal: any shell command, history, Ctrl+C, Tab, “My commands”. Reconnects by itself after a drop.
-- **Settings.** Theme (auto, light, dark), dynamic colors from the wallpaper and the main color, font size and element size, full screen mode, color settings (main color, bar color, bar contrast), custom icons for folders, files, drives, apps and side panel buttons, language (English, Ukrainian, Russian), keep screen on, bug log, backup and restore of settings to a folder you choose, install any version of the program from GitHub. Groups by function and search, number entry for sliders; one “Create backup…” window (settings, APK, app data) and one “Restore…”, a “Backup folder”, password encryption, scheduled auto backup.
+- **Settings.** Theme (auto, light, dark), dynamic colors from the wallpaper and the main color, font size and element size, full screen mode, color settings (main color, bar color, bar contrast), custom icons for folders, files, drives, apps and side panel buttons, your own font for the file and app lists, language (English, Ukrainian, Russian), keep screen on, bug log, backup and restore of settings to a folder you choose, install any version of the program from GitHub. Groups by function and search, number entry for sliders; one “Create backup…” window (settings, APK, app data) and one “Restore…”, a “Backup folder”, password encryption, scheduled auto backup.
 - **Free.** No ads, open source.
 
 ## Screenshots
@@ -96,7 +98,7 @@ SHA-256: `31953fd94f80c6e1f077e344358a8241a46e39b0f60ca50227584e317485fc36`
 
 ## Quick start
 
-1. Download ADB-phon-26.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-27.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
