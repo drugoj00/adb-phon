@@ -607,7 +607,7 @@
     <string name="fm_type">Type</string>
     <string name="fm_up">Up</string>
     <string name="fm_view_text">View text</string>
-    <string name="fm_b_copy">Copy</string>
+    <string name="fm_b_copy">Copy / move</string>
     <string name="fm_b_move">Move</string>
     <string name="fm_b_rename">Rename</string>
     <string name="fm_err_adb_need">This place needs the ADB link. Connect on the first tab.</string>
@@ -1295,7 +1295,7 @@ Icon sources: Google Drive and Yandex Disk, Wikimedia Commons (Google Drive icon
     <string name="ap_need_root">No access. Root is needed.</string>
     <string name="tr_restore_fail">Could not restore: the item stays in the trash.</string>
     <string name="sel_one_source">Selected items come from different sources: act on one source at a time</string>
-    <string name="sb_copy">Copy</string>
+    <string name="sb_copy">Copy or move</string>
     <string name="sb_move">Move</string>
     <string name="sb_delete">Delete</string>
     <string name="sb_restore">Restore</string>
