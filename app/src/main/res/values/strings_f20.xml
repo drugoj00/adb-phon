@@ -69,4 +69,5 @@
     <string name="font_heavy">Large font (%1$s MB): lists may be slower on weak TV boxes. It is not included in the settings backup, so choose it again after restoring.</string>
     <string name="font_no_picker">This device has no file picker. In Files: long press the font file.</string>
     <string name="font_use">Use as list font</string>
+    <string name="menu_forget_dev">Forget</string>
 </resources>
