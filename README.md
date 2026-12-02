@@ -18,7 +18,7 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 28.0.** [ADB-phon-28.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `c9f391700353044fb66649001e9edea937d7ae619d08e951c5eda036e33045b6`
+SHA-256: `6f3833fd641551d8332280caddb82ef47b2dc566cc9c916363f4c9386c89b137`
 
 ## What's new in 28.0
 
