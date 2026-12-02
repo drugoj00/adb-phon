@@ -113,7 +113,7 @@ fun BkSimpleCreate(onClose: () -> Unit) {
                         val back = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("cannot read file")
                         if (!back.contentEquals(data)) throw IOException("file check failed")
                         uriName(ctx, uri)
-                    } else AppBackup.saveDefault(ctx, data).absolutePath
+                    } else AppBackup.saveBoth(ctx, data).joinToString(", ") { it.absolutePath }
                     BkStore.setEncOn(ctx, protect)
                     BkStore.setPass(ctx, if (protect) pass else "")
                     ctx.getString(R.string.bkp_saved, shown, BkStore.size(ctx, data.size.toLong())) + "\n" +
@@ -221,10 +221,42 @@ fun BkSimpleRestore(onClose: () -> Unit) {
             prepare(b, BkStore.pass(ctx).takeIf { it.isNotEmpty() }?.toCharArray(), true)
         }
     }
-    LaunchedEffect(Unit) {
-        // без системного окна выбора (часть приставок): прежний список копий из папки
-        try { open.launch(arrayOf("*/*")) } catch (e: ActivityNotFoundException) { BkSimple.legacy = true; onClose() }
+    var copies by remember { mutableStateOf<List<java.io.File>?>(null) }
+    fun pickOther() { copies = null; try { open.launch(arrayOf("*/*")) } catch (e: ActivityNotFoundException) { BkSimple.legacy = true; onClose() } }
+    /** 02.12.2026 (правило 32): выбор из своего списка найденных копий (Загрузки и папка программы), свежие сверху; системное окно выбора файла запасное. */
+    fun pickCopy(f: java.io.File) {
+        copies = null; name = f.name; busy = true
+        scope.launch {
+            val data = withContext(Dispatchers.IO) { runCatching { f.readBytes() } }
+            busy = false
+            val b = data.getOrElse { e -> st = BsRs.Info(ctx.getString(R.string.bk2_bad_file, bkErrText(ctx, e)), true); return@launch }
+            if (b.size < 8 || !b.copyOfRange(0, 5).contentEquals(AppBackup.MAGIC)) { st = BsRs.Info(ctx.getString(R.string.bks_not_ours), true); return@launch }
+            prepare(b, BkStore.pass(ctx).takeIf { it.isNotEmpty() }?.toCharArray(), true)
+        }
     }
+    LaunchedEffect(Unit) {
+        val found = withContext(Dispatchers.IO) { BkCopies.find(ctx) }
+        if (found.isEmpty()) pickOther() else copies = found
+    }
+    val cl = copies
+    if (cl != null && st == null) LAlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.set2_hero_restore)) },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).barScroll(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                cl.forEach { f ->
+                    TextButton({ pickCopy(f) }, Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(BkCopies.label(f), fontSize = bkMainSp())
+                            BsDim(f.parentFile?.name.orEmpty() + " · " + BkStore.size(ctx, f.length()))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ pickOther() }) { Text(stringResource(R.string.bkp_pick_file)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.btn_cancel)) } },
+    )
 
     when (val s = st) {
         null -> {}
@@ -302,4 +334,23 @@ fun BkSimpleRestore(onClose: () -> Unit) {
             dismissButton = if (s.restart) ({ TextButton({ restartApp(ctx) }) { Text(stringResource(R.string.btn_close)) } }) else null,
         )
     }
+}
+
+/** 02.12.2026: найденные копии настроек в «Загрузках» и в папке программы (правило 32), свежие сверху; дата берётся из имени, а у старых имён без даты из времени файла. */
+object BkCopies {
+    fun dirs(ctx: android.content.Context): List<java.io.File> = listOfNotNull(
+        runCatching { android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS) }.getOrNull(),
+        ctx.getExternalFilesDir(null),
+    ).distinct()
+
+    fun find(ctx: android.content.Context): List<java.io.File> =
+        dirs(ctx).flatMap { d -> d.listFiles()?.filter { it.isFile && it.length() > 0 && it.name.endsWith(".adbpb", true) }.orEmpty() }.sortedByDescending { stamp(it) }
+
+    fun stamp(f: java.io.File): Long {
+        val m = Regex("([0-9]{8})-([0-9]{6})").find(f.name)
+        if (m != null) runCatching { java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).parse(m.groupValues[1] + "-" + m.groupValues[2])!!.time }.getOrNull()?.let { return it }
+        return f.lastModified()
+    }
+
+    fun label(f: java.io.File): String = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp(f))) + "  " + f.name
 }

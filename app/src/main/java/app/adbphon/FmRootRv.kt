@@ -109,7 +109,6 @@ internal fun drawBlockFrame(c: Canvas, e: RvEnv, p: Paint, grp: Int, gTop: Int, 
     p.style = Paint.Style.FILL
     val bw = e.dp(2f)
     // тень над верхней строкой блока (за границей строки)
-    if (gTop != 0) for (j in 0 until 7) { p.color = ((0.07f * (j + 1) * 255).toInt() shl 24); c.drawRect(0f, -(7 - j) * e.dp(2f), w, -(6 - j) * e.dp(2f), p) }
     p.color = 0xFFFFC800.toInt()
     c.drawRect(0f, 0f, bw, h, p); c.drawRect(w - bw, 0f, w, h, p)
     if ((gTop shr 1) and 1 != 0) c.drawRect(0f, 0f, w, bw, p)
@@ -120,6 +119,57 @@ internal fun drawBlockFrame(c: Canvas, e: RvEnv, p: Paint, grp: Int, gTop: Int, 
         if ((gTop shr k) and 1 != 0) c.drawRect(bw, 0f, w - bw, nb, p)
         if ((gBot shr k) and 1 != 0) c.drawRect(bw, h - nb, w - bw, h, p)
     }
+}
+
+/**
+ * 01.12.2026: строка списка теперь аппаратный слой (картинка на кадр вместо 10-ти отдельных рисунков), а слой обрезается по границам строки,
+ * поэтому мягкая тень над верхней строкой блока (раньше рисовалась выше строки) рисуется здесь, поверх списка.
+ */
+/**
+ * 02.12.2026: запись «строка под фокусом» и «путь в шапке» в настройки шла на каждое нажатие стрелки пульта (два edit().apply() подряд, на слабой приставке заметно).
+ * Теперь записи копятся и уходят одной пачкой через 0,7 с после последнего нажатия.
+ */
+internal object LazyPrefs {
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pend = LinkedHashMap<String, String>()
+    private var ctx: Context? = null
+    private val flush = Runnable {
+        val c = ctx ?: return@Runnable
+        val m = synchronized(pend) { val x = LinkedHashMap(pend); pend.clear(); x }
+        if (m.isEmpty()) return@Runnable
+        runCatching { val e = c.getSharedPreferences("fm", Context.MODE_PRIVATE).edit(); m.forEach { (k, v) -> e.putString(k, v) }; e.apply() }
+    }
+    fun put(c: Context, key: String, value: String, @Suppress("UNUSED_PARAMETER") head: Boolean) {
+        ctx = c.applicationContext
+        synchronized(pend) { pend[key] = value }
+        h.removeCallbacks(flush); h.postDelayed(flush, 700)
+    }
+}
+
+internal interface ShadowRow { fun shadowStep(): Float }
+internal class ShadowDecor : RecyclerView.ItemDecoration() {
+    private val sp = Paint().apply { isAntiAlias = false; style = Paint.Style.FILL }
+    override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        for (i in 0 until parent.childCount) {
+            val v = parent.getChildAt(i)
+            val st = (v as? ShadowRow)?.shadowStep() ?: continue
+            if (st <= 0f) continue
+            val top = v.top + v.translationY
+            for (j in 0 until 7) { sp.color = ((0.07f * (j + 1) * 255).toInt() shl 24); c.drawRect(v.left.toFloat(), top - (7 - j) * st, v.right.toFloat(), top - (6 - j) * st, sp) }
+        }
+    }
+}
+
+/**
+ * 01.12.2026 (владелица: «в X-plore раскрытие и сворачивание плавные»): вставка и удаление строк при раскрытии и сворачивании папки идут короткой анимацией
+ * (строки ниже съезжают, новые проявляются). Строки теперь аппаратные слои, поэтому каждый кадр анимации дешёвый. Смена содержимого (другая папка, обновление) идёт без анимации.
+ */
+internal fun newRowAnimator(): RecyclerView.ItemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
+    supportsChangeAnimations = false; addDuration = 130; removeDuration = 100; moveDuration = 130
+}
+internal fun pickRowAnimator(rv: RecyclerView, anim: RecyclerView.ItemAnimator, start: Int, rem: Int, ins: Int) {
+    val want = if (start > 0 && minOf(rem, ins) <= 1 && rem + ins in 1..80) anim else null
+    if (rv.itemAnimator !== want) rv.itemAnimator = want
 }
 
 internal fun isDarkTheme(onSurface: Int): Boolean = (0.2126f * ((onSurface shr 16 and 255) / 255f) + 0.7152f * ((onSurface shr 8 and 255) / 255f) + 0.0722f * ((onSurface and 255) / 255f)) > 0.5f
@@ -386,12 +436,13 @@ internal class GlyphView(ctx: Context) : View(ctx) {
     var mode = 0   // 1 шеврон вправо, 2 шеврон вниз, 3 треугольник закрытый, 4 треугольник раскрытый, 5 нет
     var color = 0
     var sizePx = 0f   // сторона рисунка внутри поля
+    var dx = 0f       // 01.12.2026: сдвиг треугольника от середины поля (список «Файлов»: равные промежутки левая отметка, стрелка, значок)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     override fun onDraw(c: Canvas) {
         if (mode == 0 || mode == 5) return
         paint.color = color; paint.style = Paint.Style.FILL
-        val cx = width / 2f; val cy = height / 2f
+        val cx = width / 2f + dx; val cy = height / 2f
         path.reset()
         when (mode) {
             1 -> { val s = sizePx / 24f; val ox = cx - sizePx / 2; val oy = cy - sizePx / 2
@@ -433,7 +484,7 @@ internal fun checkFill(theme: Int): Int = if (UiPrefs.checkMode == 1) UiPrefs.ch
 
 // ------------------------------------------------------------------ строка
 
-internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) : FrameLayout(ctx) {
+internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) : FrameLayout(ctx), ShadowRow {
     private val content = LinearLayout(ctx)
     private val chevron = GlyphView(ctx)
     private val tri = GlyphView(ctx)
@@ -461,12 +512,15 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val linePaint = Paint().apply { isAntiAlias = false }
     private val rect = RectF()
-    private var dotDown = false
-    private var dotFocus = false
     private var zoneFocused = false
     private var hadFocus = false
 
+    /** Светлая тема: фон строки (закрытая или раскрытый блок) сплошной, слою строки не нужно смешивание с тем, что под ним (на слабой приставке это быстрее). */
+    override fun isOpaque(): Boolean { val rr = r ?: return false; return rr.header == 0 && !isDarkTheme(env0().onSurface) }
+    override fun shadowStep(): Float { val rr = r ?: return 0f; return if (rr.header == 0 && rr.grp > 0 && rr.gTop != 0) env0().dp(2f) else 0f }
+
     init {
+        setLayerType(LAYER_TYPE_HARDWARE, null)   // 01.12.2026: строка рисуется одной картинкой: прокрутка списка перестала упираться в отрисовку десятков мелких элементов
         setWillNotDraw(false)
         isFocusable = true; isClickable = true; isLongClickable = true
         isContextClickable = true
@@ -495,7 +549,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         }
         setOnLongClickListener { val rr = r ?: return@setOnLongClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
         setOnContextClickListener { val rr = r ?: return@setOnContextClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
-        setOnFocusChangeListener { _, f -> hadFocus = f; if (!f) dotFocus = false; val rr = r; if (f && rr != null) { FmRootCfg.noteRow(env0().p.id, rr.key, rootRowNode(rr), true); FmRootCfg.headFrom(env0().p.id, rr) }; invalidate() }
+        setOnFocusChangeListener { _, f -> hadFocus = f; val rr = r; if (f && rr != null) { FmRootCfg.noteRow(env0().p.id, rr.key, rootRowNode(rr), true); FmRootCfg.headFrom(env0().p.id, rr) }; invalidate() }
         zone.setOnClickListener { chkClick() }
         zone.setOnLongClickListener { val rr = r ?: return@setOnLongClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
         zone.setOnFocusChangeListener { _, f -> zoneFocused = f; invalidate() }
@@ -522,13 +576,6 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
     private fun onKey(v: View, code: Int, ev: KeyEvent): Boolean {
         val rr = r ?: return false; val e = env0()
         if (ev.action != KeyEvent.ACTION_DOWN) return false
-        // 24.11.2026 (владелица: «почему пультом я не могу фокус на точку?»): точка «свойства» слева берёт фокус стрелкой влево, ОК открывает свойства, вправо возвращает на строку
-        if (dotFocus && v !== zone) {
-            val dotE = rr.selE
-            if ((code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) && dotE != null) { dotFocus = false; invalidate(); openDotProps(rr, e, dotE); return true }
-            if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) { dotFocus = false; invalidate(); return true }
-            dotFocus = false; invalidate()
-        }
         if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP) {
             // стрелки вверх и вниз держат столбец: со строки на строку, с галочки на галочку (стандартный поиск фокуса путал их)
             val rv = parent as? RecyclerView
@@ -553,15 +600,10 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         if (code == KeyEvent.KEYCODE_DPAD_DOWN && FmRootCfg.sel.isNotEmpty() && rr.key == FmRootCfg.lastVisKey) return runCatching { FmRootCfg.barFocus.requestFocus() }.isSuccess
         val hasChk = m?.hasChk == true
         if (code == KeyEvent.KEYCODE_DPAD_RIGHT && hasChk && (id == null || !FmRootCfg.treeOn || id in e.p.rootOpen)) return zone.requestFocus()
-        if (id == null || !FmRootCfg.treeOn) return leftToDot(code, rr)
+        if (id == null || !FmRootCfg.treeOn) return false
         if (code == KeyEvent.KEYCODE_DPAD_RIGHT && id !in e.p.rootOpen) { rootTreeToggle(e.p, rr.key, e.ctx, id); return true }
         if (code == KeyEvent.KEYCODE_DPAD_LEFT && id in e.p.rootOpen) { rootTreeToggle(e.p, rr.key, e.ctx, id); return true }
-        return leftToDot(code, rr)
-    }
-
-    private fun leftToDot(code: Int, rr: RR): Boolean {
-        if (code != KeyEvent.KEYCODE_DPAD_LEFT || rr.selE == null || rr.header != 0) return false
-        dotFocus = true; invalidate(); return true
+        return false
     }
 
     /**
@@ -745,13 +787,6 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         if (bgc != 0) { bgPaint.style = Paint.Style.FILL; bgPaint.color = bgc; rect.set(0f, 0f, w, h); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), bgPaint) }
         if (mm.selected) { bgPaint.style = Paint.Style.FILL; bgPaint.color = e.prim; c.drawRect(0f, 0f, e.dp(4f), h, bgPaint) }
         if (isPressed) { bgPaint.style = Paint.Style.FILL; bgPaint.color = e.alpha(e.onSurface, .12f); rect.set(0f, 0f, w, h); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), bgPaint) }
-        // точка «свойства» слева
-        val e0 = rr.selE
-        if (e0 != null) {
-            bgPaint.style = Paint.Style.FILL; bgPaint.color = e.alpha(e.onSurface, .3f)
-            val dw = e.dp(TreeDim.dotW)
-            c.drawCircle(dw / 2, h / 2, e.dp(2.5f), bgPaint)
-        }
     }
 
     private fun drawFocus(c: Canvas) {
@@ -760,29 +795,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         val bw = e.dp(if (e.tv) 3 else 2)
         bgPaint.style = Paint.Style.STROKE; bgPaint.strokeWidth = bw; bgPaint.color = e.prim
         if (isFocused) { rect.set(bw / 2, bw / 2, width - bw / 2, height - bw / 2); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), bgPaint) }
-        if (dotFocus && isFocused) { val dw = e.dp(TreeDim.dotW); val dh = e.dp(32); rect.set(bw / 2, (height - dh) / 2, dw + e.dp(TreeDim.pad), (height + dh) / 2); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), bgPaint) }
         if (zoneFocused) { val zw = zone.width.toFloat(); rect.set(width - zw + bw / 2, bw / 2, width - bw / 2, height - bw / 2); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), bgPaint) }
-    }
-
-    /** Свойства строки по точке слева: касанием и (24.11.2026) пультом: стрелка влево на строке, затем ОК. */
-    private fun openDotProps(rr: RR, e: RvEnv, e0: FmRootCfg.SelE) {
-        Fm.active = e.p.id; if (e0.net == null && e0.path.startsWith("/")) Fm.propsPath(e0.path) else Fm.dlg = FmDlg.Props(Fm.str(R.string.fm_props_title), Fm.str(R.string.fm_name) + ": " + e0.name + "\n" + Fm.str(R.string.fm_path) + ": " + e0.path + (if (e0.isDir) "\n" + Fm.str(R.string.fm_type) + ": " + Fm.str(R.string.fm_type_file).let { "-" } else "\n" + Fm.str(R.string.fm_type) + ": " + Fm.str(R.string.fm_type_file)) + "\n" + Fm.str(R.string.fm_size) + ": " + (rr.file?.takeIf { it.size >= 0 }?.let { fmSize(it.size) } ?: "-") + "\n" + Fm.str(R.string.fm_modified) + ": " + (rr.dateRaw?.takeIf { it.isNotBlank() }?.let { FmSub.date(e.ctx, it, false) } ?: "-"))
-    }
-
-    /** Нажатие на точку «свойства» у левого края (отдельное от нажатия на строку). */
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        val rr = r; val e0 = rr?.selE
-        if (rr != null && e0 != null && rr.header == 0) {
-            val e = env0(); val dw = e.dp(TreeDim.dotW); val dh = e.dp(32)
-            val inDot = ev.x >= 0 && ev.x <= dw && ev.y >= (height - dh) / 2 && ev.y <= (height + dh) / 2
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN && inDot) { dotDown = true; return true }
-            if (dotDown) {
-                if (ev.actionMasked == MotionEvent.ACTION_UP) { dotDown = false; if (inDot) openDotProps(rr, e, e0) }
-                else if (ev.actionMasked == MotionEvent.ACTION_CANCEL) dotDown = false
-                return true
-            }
-        }
-        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDetachedFromWindow() {
@@ -806,6 +819,7 @@ private fun RvTail(r: RR, tv: Boolean) {
 internal interface RvHost { fun openMenu(row: RvRow, r: RR); fun rowChanged(row: RvRow) }
 
 internal class RvAdapter(var env: RvEnv, val host: RvHost) : RecyclerView.Adapter<RvAdapter.VH>() {
+    private val anim = newRowAnimator()
     class VH(val row: RvRow) : RecyclerView.ViewHolder(row)
     var rows: List<RR> = emptyList()
     private val ids = HashMap<String, Long>()
@@ -836,6 +850,7 @@ internal class RvAdapter(var env: RvEnv, val host: RvHost) : RecyclerView.Adapte
         while (eo > s && en > s && old[eo - 1].key == n[en - 1].key) { eo--; en-- }
         val rem = eo - s; val ins = en - s
         val common = minOf(rem, ins)
+        pickRowAnimator(rv, anim, s, rem, ins)
         if (common > 0) notifyItemRangeChanged(s, common)
         if (rem > ins) notifyItemRangeRemoved(s + ins, rem - ins) else if (ins > rem) notifyItemRangeInserted(s + rem, ins - rem)
         // видимые строки вне изменённой середины: перерисовываются, только если описание строки изменилось (RR.equals сравнивает по значению)
@@ -902,10 +917,12 @@ internal fun FmRootRvList(p: FmPane, model: RootModel, tv: Boolean, st: RvState,
     val spacing = if (tv) (2 * density.density).toInt() else 0
     val padL = if (scrollbarLeft()) (SbMath.RESERVE_DP * density.density).toInt() else 0
     val padR = if (scrollbarLeft()) 0 else (SbMath.RESERVE_DP * density.density).toInt()
-    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }       // 01.12.2026 (28.0): только раскладка; прокрутка его больше не трогает (раньше каждый сдвиг пересчитывал описания всех видимых строк)
+    val sbTick = remember { androidx.compose.runtime.mutableIntStateOf(0) }     // положение ползунка полосы: обновляется не чаще раза в 48 мс и после остановки
+    val sbAt = remember { LongArray(1) }
     val sstate = androidx.compose.foundation.gestures.rememberScrollableState { d -> st.rv?.scrollBy(0, d.toInt()); d }
     val metrics: (Float) -> Triple<Float, Float, Float>? = { _ ->
-        tick.intValue
+        tick.intValue; sbTick.intValue
         val rv = st.rv
         if (rv == null || adapter.itemCount == 0 || rv.childCount == 0) null
         else { var sum = 0f; for (k in 0 until rv.childCount) sum += rv.getChildAt(k).height; val avg = sum / rv.childCount
@@ -928,10 +945,16 @@ internal fun FmRootRvList(p: FmPane, model: RootModel, tv: Boolean, st: RvState,
                 rv.addItemDecoration(object : RecyclerView.ItemDecoration() {
                     override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) { outRect.bottom = spacingNow }
                 })
+                rv.addItemDecoration(ShadowDecor())
                 rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) { FmRootCfg.lastVisKey = adapter.rows.getOrNull(st.last)?.key; tick.intValue++ }
+                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                        FmRootCfg.lastVisKey = adapter.rows.getOrNull(st.last)?.key
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - sbAt[0] >= 48L) { sbAt[0] = now; sbTick.intValue++ }
+                    }
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) { if (newState == RecyclerView.SCROLL_STATE_IDLE) sbTick.intValue++ }
                 })
-                rv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> FmRootCfg.lastVisKey = adapter.rows.getOrNull(st.last)?.key; tick.intValue++ }
+                rv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> FmRootCfg.lastVisKey = adapter.rows.getOrNull(st.last)?.key; tick.intValue++; sbTick.intValue++ }
                 st.rv = rv
                 rv
             },

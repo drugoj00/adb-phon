@@ -51,7 +51,16 @@ object Rclone {
     }
 
     /** Запуск rclone; [onLine] получает строки обоих потоков по мере появления. Отмена корутины или таймаут убивают процесс. */
-    suspend fun run(ctx: Context, args: List<String>, timeoutMs: Long = 120_000, stdin: String? = null, onLine: ((String) -> Unit)? = null): Result = withContext(Dispatchers.IO) {
+    suspend fun run(ctx: Context, args: List<String>, timeoutMs: Long = 120_000, stdin: String? = null, onLine: ((String) -> Unit)? = null): Result {
+        val res = runOnce(ctx, args, timeoutMs, stdin, onLine)
+        // 26.11.2026: после изменения в облаке отдельным запуском служба забывает запомненное, чтобы не показать старое
+        if (args.firstOrNull() in CHANGING) CloudDaemon.invalidate()
+        return res
+    }
+
+    private val CHANGING = setOf("copy", "copyto", "move", "moveto", "delete", "deletefile", "purge", "rmdir", "rmdirs", "mkdir", "cleanup", "touch", "rcat")
+
+    private suspend fun runOnce(ctx: Context, args: List<String>, timeoutMs: Long, stdin: String?, onLine: ((String) -> Unit)?): Result = withContext(Dispatchers.IO) {
         // сетевые источники (SMB, SFTP, FTP, WebDAV): корзина и перенос выполняются своими клиентами, движок облаков им не нужен
         if (LanEngine.handles(args)) return@withContext LanEngine.run(ctx, args)
         val b = bin(ctx) ?: throw CloudModuleMissing(CloudModule.missingText(ctx))
@@ -78,11 +87,12 @@ object Rclone {
     }
 
     /** 10.1: запуск движка с выводом в поток (для `cat` потоковой отдачи плееру); stderr отбрасывается. Вызывающий закрывает поток и убивает процесс. */
-    fun spawn(ctx: Context, args: List<String>): Process {
+    fun spawn(ctx: Context, args: List<String>, extraEnv: Map<String, String> = emptyMap()): Process {
         val b = bin(ctx) ?: throw CloudModuleMissing(CloudModule.missingText(ctx))
         val app = ctx.applicationContext
         val pb = ProcessBuilder(listOf(b.absolutePath, "--config", conf(app).absolutePath) + args)
         env(app, pb)
+        pb.environment().putAll(extraEnv)
         pb.redirectError(File("/dev/null"))
         return pb.start()
     }
@@ -100,7 +110,7 @@ object Rclone {
         Regex("(?m)^\\[([^\\]]+)\\]").findAll(conf(ctx).readText()).map { it.groupValues[1] }.toList()
     }.getOrDefault(emptyList())
 
-    fun deleteRemote(ctx: Context, name: String) { runCatching { RcloneConf.remove(ctx, name) } }
+    fun deleteRemote(ctx: Context, name: String) { runCatching { RcloneConf.remove(ctx, name) }; CloudListCache.drop(ctx, name) }
 }
 
 /** Запись настроек облаков прямо в rclone.conf (тот же формат, что пишет сам rclone): без интерактивных вопросов rclone (OneDrive и др.). */
@@ -209,7 +219,8 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         val lock = locks.getOrPut(remote) { kotlinx.coroutines.sync.Mutex() }
         // один запрос к облаку за раз: MEGA при параллельных входах отвечает пустым ответом («unexpected end of JSON input»)
         // 12.0 (fix): без --no-modtime — иначе у файлов нет даты и сортировка «по дате» в облаках не действует
-        var r: Rclone.Result = lock.withLock { Rclone.run(ctx, listOf("lsjson", spec(path), "--no-mimetype") + Rclone.common, 150_000) }
+        // 26.11.2026: при включённой настройке «движок в фоне» список берётся у постоянной службы (без нового запуска и входа), иначе прежним способом
+        var r: Rclone.Result = lock.withLock { CloudDaemon.list(ctx, remote, path) ?: Rclone.run(ctx, listOf("lsjson", spec(path), "--no-mimetype") + Rclone.common, 150_000) }
         // лимит общего ключа и временные сбои облака бывают кратковременными: до трёх повторов с паузой, затем понятная ошибка
         var tries = 0
         while (!r.ok && CloudErr.retryable(CloudErr.classify(r.err + r.out)) && tries < 3) { tries++; kotlinx.coroutines.delay(3_000L * tries); r = lock.withLock { Rclone.run(ctx, listOf("lsjson", spec(path), "--no-mimetype") + Rclone.common, 150_000) } }
@@ -217,12 +228,32 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         val a = JSONArray(r.out.trim().ifEmpty { "[]" })
         val base = path.trimEnd('/')
         // корзина программы лежит в корне облака и в обычных списках не показывается
-        return (0 until a.length()).map { a.getJSONObject(it) }.filter { o -> !(base.isEmpty() && o.getString("Name") == CloudTrash.DIR) }.map { o ->
+        val out = (0 until a.length()).map { a.getJSONObject(it) }.filter { o -> !(base.isEmpty() && o.getString("Name") == CloudTrash.DIR) }.map { o ->
             val n = o.getString("Name"); val dir = o.optBoolean("IsDir")
             // ModTime у rclone — ISO 8601 («2026-11-16T10:30:00.123Z»); у части облаков для папок его нет
             FsEntry(n, "$base/$n", dir, if (dir) 0 else o.optLong("Size", 0).coerceAtLeast(0), FmDates.ofMillis(FmDates.httpMillis(o.optString("ModTime", ""))))
         }.sortedWith(compareByDescending<FsEntry> { it.isDir }.thenBy { it.name.lowercase() })
+        withContext(Dispatchers.IO) { CloudListCache.put(ctx, remote, path, out) }
+        return out
     }
+
+    /** 26.11.2026: новая папка в облаке. */
+    suspend fun mkdirCloud(path: String) {
+        val r = Rclone.run(ctx, listOf("mkdir", spec(path)) + Rclone.common, 120_000)
+        if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+    }
+
+    /** 26.11.2026: переименование в облаке; занятое имя не перезаписывается. */
+    suspend fun renameCloud(from: String, to: String) {
+        val parent = to.trimEnd('/').substringBeforeLast('/', "")
+        val name = to.trimEnd('/').substringAfterLast('/')
+        if (list(parent.ifEmpty { "/" }).any { it.name == name }) throw java.io.IOException(ctx.getString(R.string.fm_err_exists))
+        val r = Rclone.run(ctx, listOf("moveto", spec(from), spec(to)) + Rclone.common, 30 * 60_000L)
+        if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+    }
+
+    /** Список этой папки, прочитанный в прошлый раз (показывается сразу, пока читается свежий). null: папку ещё не читали. */
+    suspend fun cached(path: String): List<FsEntry>? = withContext(Dispatchers.IO) { CloudListCache.get(ctx, remote, path) }
 
     override suspend fun copyTo(path: String, dest: File) {
         dest.parentFile?.mkdirs()

@@ -2269,7 +2269,7 @@ fun FileManagerScreen(vm: MainViewModel, onConnectTab: () -> Unit = {}) {
                     // чтобы не исчезла), а сама сетка всегда получает честный sz, даже если из-за crop/min он не совпал бы с «остатком».
                     val gridH = sz * rows + 4.dp * (rows - 1)
                     val switchH = (maxHeight - 3.dp - gridH).coerceAtLeast(32.dp)
-                    FmNarrow(actions, Modifier.width(sz * 2 + 4.dp).fillMaxHeight(), sz, switchH, maxMain, moreInGrid)
+                    FmNarrow(actions, Modifier.width(sz * 2 + 4.dp).fillMaxHeight().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }, sz, switchH, maxMain, moreInGrid)   // 02.12.2026: колонка кнопок одной картинкой (кадр дешевле на слабой приставке)
                 }
                 FmPaneView(Fm.panes[1], Modifier.weight(1f).fillMaxHeight(), volsRow = false)
             }
@@ -2291,7 +2291,7 @@ fun FileManagerScreen(vm: MainViewModel, onConnectTab: () -> Unit = {}) {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(end = FmMetrics.STRIP_END).fmPaneSwipe(panePos, paneScope) { paneDrag = it }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (if (stripRight) listOf(0, 1) else listOf(1, 0)).forEach { slot ->
                         androidx.compose.runtime.key(slot) {
-                            if (slot == 1) FmStripBox(actions, Modifier.fillMaxHeight()) else {
+                            if (slot == 1) FmStripBox(actions, Modifier.fillMaxHeight().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) else {
                     run {
                         // 19.11.2026: обе панели существуют ВСЕГДА, каждая на своём фиксированном месте (key): состояние (прокрутка, список, фокус)
                         // не теряется и ничто не пересоздаётся при переключении — раньше после конца анимации панель создавалась заново и «передёргивалась».
@@ -3164,7 +3164,7 @@ private fun FmPaneView(p: FmPane, modifier: Modifier, volsRow: Boolean = true) {
             .onFocusChanged { if (it.hasFocus && System.currentTimeMillis() - Fm.screenShownAt > 700L && FocusRestore.keys != FocusRestore.keysAtShow) Fm.active = p.id },   // T3: фокус, пришедший сам при запуске, активную панель не меняет
     ) {
         val landPhone = rememberLandPhone()
-        FmCrumbs(p, landPhone)
+        Box(Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) { FmCrumbs(p, landPhone) }   // 02.12.2026: шапка панели одной картинкой
         HorizontalDivider()
         if (p.root) FmRootList(p, Modifier.weight(1f).fillMaxWidth()) else Column(Modifier.weight(1f).fillMaxWidth()) {
         p.status?.let { st -> Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3602,12 +3602,7 @@ private fun FmRow(p: FmPane, f: FmItem, node: TNode? = null) {
                 .padding(start = TreeDim.pad.dp, end = if (dense) 0.dp else 2.dp, top = if (tvRow) 4.dp else if (dense) 0.dp else 4.dp, bottom = if (tvRow) 4.dp else if (dense) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 10.2 (58, как в X-plore): слева от папок и файлов маленькая точка: нажатие открывает свойства, строка не выделяется
-            // 14.0: точка «свойства» и стрелка раскрытия скрыты из дерева доступности (то же делает нажатие на саму строку и пункт «Свойства» меню): меньше узлов семантики на строку,
-            // а проверка семантики Compose при включённой службе спецвозможностей на слабой приставке считает узлы десятки миллисекунд на каждый
-            Box(Modifier.size(TreeDim.dotW.dp, 32.dp).tapOnly { Fm.active = p.id; Fm.props(p, listOf(selKey)) }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .3f), androidx.compose.foundation.shape.CircleShape))
-            }
+            // 01.12.2026: точка «Свойства» слева убрана (по просьбе владелицы); «Свойства» остаются в меню строки и на панели действий
             if (treeOn) {
                 TreeLog.Note("список «Файлов» (дерево)", depth)
                 val tlDm = androidx.compose.ui.platform.LocalDensity.current

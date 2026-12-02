@@ -128,9 +128,8 @@ private fun paneModel(e: RvEnv, it: PaneRvItem): PaneModel {
 
 internal interface PaneHost { fun openMenu(row: PaneRow, it: PaneRvItem); fun rowChanged(row: PaneRow) }
 
-internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) : FrameLayout(ctx) {
+internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) : FrameLayout(ctx), ShadowRow {
     private val content = LinearLayout(ctx)
-    private val dot = View(ctx)
     private val indent = View(ctx)
     private val tri = GlyphView(ctx)
     private val iconImg = ImageView(ctx)
@@ -148,13 +147,17 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var zoneFocused = false
-    private var dotFocus = false      // 24.11.2026: точка «свойства» слева берёт фокус пульта (стрелка влево), ОК открывает свойства
     private var ptrDownAt = 0L
     private var prevTapAt = 0L
     private var longKey = false
     private var hadFocus = false
 
+    /** Светлая тема: у строки дерева и блока фон сплошной (см. RvRow.isOpaque). */
+    override fun isOpaque(): Boolean { val i = item ?: return false; return (i.grp > 0 || i.node != null) && !isDarkTheme(env0().onSurface) }
+    override fun shadowStep(): Float { val i = item ?: return 0f; return if (i.grp > 0 && i.gTop != 0) env0().dp(2f) else 0f }
+
     init {
+        setLayerType(LAYER_TYPE_HARDWARE, null)   // 01.12.2026: строка рисуется одной картинкой (см. RvRow)
         setWillNotDraw(false)
         isFocusable = true; isClickable = true; isLongClickable = true; isContextClickable = true
         content.orientation = LinearLayout.HORIZONTAL; content.gravity = Gravity.CENTER_VERTICAL
@@ -162,23 +165,21 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         sub.maxLines = 3; sub.ellipsize = TextUtils.TruncateAt.END; sub.includeFontPadding = false
         textCol.orientation = LinearLayout.VERTICAL
         textCol.addView(title, LinearLayout.LayoutParams(-1, -2)); textCol.addView(sub, LinearLayout.LayoutParams(-1, -2))
-        content.addView(dot); content.addView(indent); content.addView(tri); content.addView(iconImg)
+        content.addView(indent); content.addView(tri); content.addView(iconImg)
         content.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f)); content.addView(chk)
         addView(content, LayoutParams(-1, -2))
         zone.isFocusable = true; zone.isClickable = true; zone.isLongClickable = true; zone.isContextClickable = true
         addView(zone, LayoutParams(0, -1, Gravity.END))
         iconImg.scaleType = ImageView.ScaleType.FIT_XY
-        for (v in listOf<View>(dot, indent, tri, iconImg, chk)) v.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        dot.isClickable = true
-        dot.setOnClickListener { val i = item ?: return@setOnClickListener; val e = env0(); Fm.active = e.p.id; Fm.props(e.p, listOf(selKeyOf(e.p, i))) }
-        tri.setOnClickListener { val i = item ?: return@setOnClickListener; val e = env0(); Fm.active = e.p.id; postDelayed({ Fm.toggleExpand(e.p, i.nodePath) }, 20); tri.mode = if (tri.mode == 3) 4 else 3; tri.invalidate() }
+        for (v in listOf<View>(indent, tri, iconImg, chk)) v.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        tri.setOnClickListener { val i = item ?: return@setOnClickListener; val e = env0(); Fm.active = e.p.id; postDelayed({ Fm.toggleExpand(e.p, i.nodePath) }, 20); tri.mode = if (tri.mode == 3) 4 else 3; tri.dx = env0().dp(TreeDim.paneArrowInk(tri.mode == 4) - (TreeDim.fmArrow - 12) / 2f); tri.invalidate() }
         setOnClickListener { clickOrEnter() }
         setOnLongClickListener { openMenu(); true }
         setOnContextClickListener { openMenu(); true }
         zone.setOnClickListener { val i = item ?: return@setOnClickListener; val e = env0(); Fm.active = e.p.id; Fm.toggleSel(e.p, selKeyOf(e.p, i)) }
         zone.setOnLongClickListener { openMenu(); true }
         zone.setOnFocusChangeListener { _, f -> zoneFocused = f; invalidate() }
-        setOnFocusChangeListener { _, f -> hadFocus = f; if (!f) dotFocus = false; val i = item; if (f && i != null && i.depth == 0) env0().p.lastName = i.item?.name; invalidate() }
+        setOnFocusChangeListener { _, f -> hadFocus = f; val i = item; if (f && i != null && i.depth == 0) env0().p.lastName = i.item?.name; invalidate() }
         val kl = OnKeyListener { v, code, ev -> onKey(v, code, ev) }
         setOnKeyListener(kl); zone.setOnKeyListener(kl)
     }
@@ -211,11 +212,6 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
     private fun onKey(v: View, code: Int, ev: KeyEvent): Boolean {
         val i = item ?: return false; val e = env0(); val p = e.p; val f = i.item ?: return false
         if (ev.action != KeyEvent.ACTION_DOWN) return false
-        if (dotFocus && v !== zone) {
-            if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) { dotFocus = false; invalidate(); Fm.active = p.id; Fm.props(p, listOf(selKeyOf(p, i))); return true }
-            if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) { dotFocus = false; invalidate(); return true }
-            dotFocus = false; invalidate()
-        }
         if (code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_UP) {
             val rv = parent as? RecyclerView; val pos = rv?.getChildAdapterPosition(this) ?: -1
             if (rv != null && pos >= 0) {
@@ -240,7 +236,6 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { Fm.expand(p, i.nodePath); return true }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT && open) { Fm.collapse(p, i.nodePath); return true }
         }
-        if (code == KeyEvent.KEYCODE_DPAD_LEFT) { dotFocus = true; invalidate(); return true }
         return false
     }
 
@@ -256,13 +251,12 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         alpha = if (f.hidden) 0.6f else 1f
         minimumHeight = e.dp(if (tv) 54 else if (dense) 0 else 46).toInt()
         content.setPadding(e.dp(TreeDim.pad).toInt(), e.dp(if (tv) 4 else if (dense) 0 else 4).toInt(), e.dp(if (dense) 0 else 2).toInt(), e.dp(if (tv) 4 else if (dense) 0 else 4).toInt())
-        dot.layoutParams = LinearLayout.LayoutParams(e.dp(TreeDim.dotW).toInt(), e.dp(32).toInt())
         indent.layoutParams = LinearLayout.LayoutParams(if (treeOn) e.dp(TreeDim.ind * depth).toInt() else 0, 1)
         val arrowPx = e.dp(TreeDim.fmArrow).toInt()
         if (treeOn) {
             tri.visibility = VISIBLE; tri.layoutParams = LinearLayout.LayoutParams(arrowPx, arrowPx)
             val nonEmpty = mm.cnt == null || mm.cnt.first + mm.cnt.second > 0
-            if (f.isDir && nonEmpty) { tri.mode = if (mm.open) 4 else 3; tri.color = e.arrow; tri.sizePx = e.dp(12); tri.isClickable = true; tri.setPadding(0, 0, 0, 0) }
+            if (f.isDir && nonEmpty) { tri.mode = if (mm.open) 4 else 3; tri.color = e.arrow; tri.sizePx = e.dp(12); tri.dx = e.dp(TreeDim.paneArrowInk(mm.open) - (TreeDim.fmArrow - 12) / 2f); tri.isClickable = true; tri.setPadding(0, 0, 0, 0) }
             else { tri.mode = 5; tri.isClickable = false }
         } else tri.visibility = GONE
         val px = e.dp(32).toInt()
@@ -338,16 +332,13 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             }
         }
         if (e.tv) { paint.color = e.alpha(e.onSurface, .14f); paint.strokeWidth = e.dp(1f); c.drawLine(e.dp(12f), h - 0.5f, w - e.dp(12f), h - 0.5f, paint) }
-        // точка «свойства»
-        paint.style = Paint.Style.FILL; paint.color = e.alpha(e.onSurface, .3f)
-        c.drawCircle(e.dp(TreeDim.pad) + e.dp(TreeDim.dotW) / 2, h / 2, e.dp(2.5f), paint)
+        paint.style = Paint.Style.FILL
         if (isPressed) { paint.color = e.alpha(e.onSurface, .12f); c.drawRect(0f, 0f, w, h, paint) }
     }
 
     private fun drawFocus(c: Canvas) {
         val e = env0()
         if (isFocused) { paint.style = Paint.Style.FILL; paint.color = e.alpha(e.prim, .16f); c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint) }
-        if (dotFocus && isFocused) { val bw0 = e.dp(if (e.tv) 3 else 2); val dh = e.dp(32); paint.style = Paint.Style.STROKE; paint.strokeWidth = bw0; paint.color = e.prim; rect.set(bw0 / 2, (height - dh) / 2, e.dp(TreeDim.dotW) + e.dp(TreeDim.pad), (height + dh) / 2); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), paint) }
         if (zoneFocused) { val bw = e.dp(if (e.tv) 3 else 2); paint.style = Paint.Style.STROKE; paint.strokeWidth = bw; paint.color = e.prim; rect.set(width - zone.width + bw / 2, bw / 2, width - bw / 2, height - bw / 2); c.drawRoundRect(rect, e.dp(8f), e.dp(8f), paint) }
     }
 
@@ -392,6 +383,7 @@ private fun PaneIconCompose(p: FmPane, it: PaneRvItem) {
 }
 
 internal class PaneAdapter(var env: RvEnv, val host: PaneHost) : RecyclerView.Adapter<PaneAdapter.VH>() {
+    private val anim = newRowAnimator()
     class VH(v: View) : RecyclerView.ViewHolder(v)
     var items: List<PaneRvItem> = emptyList()
     private val ids = HashMap<String, Long>(); private var nextId = 1L
@@ -432,6 +424,7 @@ internal class PaneAdapter(var env: RvEnv, val host: PaneHost) : RecyclerView.Ad
         var eo = old.size; var en = n.size
         while (eo > s && en > s && old[eo - 1].key == n[en - 1].key) { eo--; en-- }
         val rem = eo - s; val ins = en - s; val common = minOf(rem, ins)
+        pickRowAnimator(rv, anim, s, rem, ins)
         if (common > 0) notifyItemRangeChanged(s, common)
         if (rem > ins) notifyItemRangeRemoved(s + ins, rem - ins) else if (ins > rem) notifyItemRangeInserted(s + rem, ins - rem)
         val lm = rv.layoutManager as? LinearLayoutManager ?: return
@@ -493,10 +486,12 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
     val padL = if (scrollbarLeft()) (SbMath.RESERVE_DP * density.density).toInt() else 0
     val padR = if (scrollbarLeft()) 0 else (SbMath.RESERVE_DP * density.density).toInt()
     val itemsNow = rememberUpdatedState(items)
-    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }       // 01.12.2026 (28.0): только раскладка; прокрутка его больше не трогает
+    val sbTick = remember { androidx.compose.runtime.mutableIntStateOf(0) }     // положение ползунка полосы: не чаще раза в 48 мс и после остановки
+    val sbAt = remember { LongArray(1) }
     val sstate = androidx.compose.foundation.gestures.rememberScrollableState { d -> st.rv?.scrollBy(0, d.toInt()); d }
     val metrics: (Float) -> Triple<Float, Float, Float>? = { _ ->
-        tick.intValue
+        tick.intValue; sbTick.intValue
         val rv = st.rv
         if (rv == null || adapter.itemCount == 0 || rv.childCount == 0) null
         else { var sum = 0f; for (k in 0 until rv.childCount) sum += rv.getChildAt(k).height; val avg = sum / rv.childCount
@@ -511,8 +506,10 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
                 rv.overScrollMode = View.OVER_SCROLL_NEVER; rv.adapter = adapter
                 rv.recycledViewPool.setMaxRecycledViews(0, 40); rv.recycledViewPool.setMaxRecycledViews(1, 10)
                 rv.addItemDecoration(object : RecyclerView.ItemDecoration() { override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) { outRect.bottom = paneSpacing } })
-                rv.addOnScrollListener(object : RecyclerView.OnScrollListener() { override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) { tick.intValue++ } })
-                rv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> tick.intValue++ }
+                rv.addItemDecoration(ShadowDecor())
+                rv.addOnScrollListener(object : RecyclerView.OnScrollListener() { override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) { val now = android.os.SystemClock.uptimeMillis(); if (now - sbAt[0] >= 48L) { sbAt[0] = now; sbTick.intValue++ } }
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) { if (newState == RecyclerView.SCROLL_STATE_IDLE) sbTick.intValue++ } })
+                rv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> tick.intValue++; sbTick.intValue++ }
                 rv.setOnLongClickListener { onEmptyLong(); true }
                 st.rv = rv
                 rv

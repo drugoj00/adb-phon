@@ -173,7 +173,6 @@ fun treeArrowColor(): Color = when (UiPrefs.arrowMode) {
 object TreeDim {
     val ind: Int get() = if (UiPrefs.compactTree) 8 else 11
     val pad: Int get() = if (UiPrefs.compactTree) 4 else 8
-    val dotW: Int get() = if (UiPrefs.compactTree) 11 else 16
     fun arrow(tv: Boolean): Int = if (tv) 30 else if (UiPrefs.compactTree) 16 else 20
     val fmArrow: Int get() = if (UiPrefs.compactTree) 18 else 22
     /**
@@ -186,7 +185,7 @@ object TreeDim {
      * остался прежним (на A14 видимые промежутки точка–стрелка и стрелка–значок различались, цифры в журнале отчёта). Поле стрелки теперь 18 dp (компактно) или 22 dp, видимый треугольник 12 dp стоит в нём не по центру, а с отступом слева:
      * промежутки между краем точки, видимой частью треугольника и значком равны (закрытый и раскрытый треугольник считаются отдельно), общая ширина строки не меняется.
      */
-    fun paneArrowInk(open: Boolean): Float = (fmArrow - 12 - (dotW - 5) / 2f - (if (open) -1.2f else 1.8f)) / 2f   // закрытый треугольник пустой слева на 1,8 dp (0,15 от 12); раскрытый занимает все 12 dp, а значок открытой папки сам уже на 1,2 dp
+    fun paneArrowInk(open: Boolean): Float = (fmArrow - 12 - pad - (if (open) -1.2f else 1.8f)) / 2f   // 01.12.2026: точки «Свойства» слева больше нет; промежуток от левой отметки до треугольника равен промежутку от треугольника до значка (закрытый треугольник пустой слева на 1,8 dp)
 }
 
 /** 16.0 код 79: строки журнала про дерево папок: плотность экрана, масштаб шрифта и применённые отступы (раз для каждого сочетания), чтобы по журналу было видно, что реально нарисовано. */
@@ -201,7 +200,7 @@ object TreeLog {
         androidx.compose.runtime.LaunchedEffect(kind, level, dm.density, dm.fontScale, UiPrefs.compactTree) {
             val key = "$kind|$level|${dm.density}|${dm.fontScale}|${UiPrefs.compactTree}"
             if (seen.add(key)) AppLog.i("TreeLog", "TreeLog: $kind, уровень $level: плотность ${dm.density} (${cfg.densityDpi} dpi), масштаб шрифта ${dm.fontScale}, экран ${cfg.screenWidthDp}x${cfg.screenHeightDp} dp, " +
-                "Android ${Build.VERSION.SDK_INT} ${Build.MANUFACTURER}, компактные отступы=${UiPrefs.compactTree}, точка ${TreeDim.dotW} dp, шаг уровня ${TreeDim.ind} dp, левый отступ ${TreeDim.pad} dp, " +
+                "Android ${Build.VERSION.SDK_INT} ${Build.MANUFACTURER}, компактные отступы=${UiPrefs.compactTree}, шаг уровня ${TreeDim.ind} dp, левый отступ ${TreeDim.pad} dp, " +
                 "поле стрелки ${TreeDim.arrow(false)} dp (список «Файлов» ${TreeDim.fmArrow} dp, отступ треугольника ${"%.2f".format(TreeDim.paneArrowInk(false))}/${"%.2f".format(TreeDim.paneArrowInk(true))} dp (закрыт/раскрыт)), добавка после стрелки ${TreeDim.rootSp(level)} dp, " +
                 "значок 28/32 dp (ТВ), ключ=$key")
         }

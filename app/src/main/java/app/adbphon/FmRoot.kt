@@ -224,7 +224,7 @@ object FmRootCfg {
     fun setHead(paneId: Int, path: String) {
         if (headPath[paneId] == path) return
         headPath[paneId] = path
-        runCatching { sp(Fm.sctx.applicationContext).edit().putString("root_head_p$paneId", path).apply() }
+        LazyPrefs.put(Fm.sctx.applicationContext, "root_head_p$paneId", path, true)
     }
     /** Путь строки дерева (под фокусом или нажатой) в шапку панели. Заголовки групп пути не дают. */
     internal fun headFrom(paneId: Int, r: RR) {
@@ -252,7 +252,7 @@ object FmRootCfg {
     fun noteRow(paneId: Int, key: String, node: String?, byFocus: Boolean = false) {
         lastRow[paneId] = RowRef(key, node)
         // фокус, пришедший сам при показе экрана (кнопок ещё не нажимали), запомненную строку не затирает
-        if ((!byFocus || FocusRestore.keys != FocusRestore.keysAtShow) && focusKey[paneId] != key) { focusKey[paneId] = key; runCatching { Fm.sctx.applicationContext.getSharedPreferences("fm", Context.MODE_PRIVATE).edit().putString("root_foc_p$paneId", key).apply() } }
+        if ((!byFocus || FocusRestore.keys != FocusRestore.keysAtShow) && focusKey[paneId] != key) { focusKey[paneId] = key; LazyPrefs.put(Fm.sctx.applicationContext, "root_foc_p$paneId", key, false) }
     }
     class Dst(val src: String, val net: NetConn?, val path: String, val node: String) {
         fun pane(): FmPane = FmPane(9, path).also { ps ->
@@ -2097,12 +2097,7 @@ private fun FmRootRowView(p: FmPane, r: RR, tv: Boolean, modifier: Modifier = Mo
             if (r.level == 0) r.side?.let { Text(it, fontSize = (13 * bigFont).sp, maxLines = 1, fontFamily = UiPrefs.listFont, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)) }
             if (chkClick != null) Box(Modifier.width(if (tv) 40.dp else 32.dp), contentAlignment = Alignment.CenterEnd) { SelBox(chkOn, chkPart, tv, parent = chkOn && e0?.isDir == true && r.treeId != null && r.treeId in p.rootOpen) }
         }
-        // 10.2 (58, как в X-plore): у папок и файлов телефона слева незаметная точка: нажатие открывает свойства, строка не выделяется
-        if (e0 != null && e0.net == null && e0.path.startsWith("/") && r.header == 0) Box(
-            Modifier.align(Alignment.CenterStart).offset(x = (-(TreeDim.pad + r.level * TreeDim.ind)).dp).size(TreeDim.dotW.dp, 32.dp)
-                .tapOnly { Fm.active = p.id; Fm.propsPath(e0.path) },   // 14.0: служебная точка без узла семантики (tapOnly)
-            contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .3f), androidx.compose.foundation.shape.CircleShape)) }
+        // 01.12.2026: точка «Свойства» слева убрана (по просьбе владелицы); «Свойства» остаются в меню строки и на панели действий
         if (chkClick != null) SelZone(tv, chkFr, rowFr, stringResource(if (chkOn) R.string.fm_unselect else R.string.fm_select), onLong = { Fm.active = p.id; p.rootSel = r.key; menu = true }) { chkClick() }
         if (iconPick) CustomIconPicker(r.title, "d:" + r.key) { iconPick = false }
         if (menu) FmRootRowMenu(p, r, { menu = false }, { iconPick = true })

@@ -524,7 +524,7 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                         var tabMenuFor by remember { mutableStateOf(-1) }
                         var tabIconFor by remember { mutableStateOf(-1) }
                         if (tabIconFor >= 0) CustomIconPicker(stringResource(items[tabIconFor].first), "t:" + tabIconFor) { tabIconFor = -1 }
-                        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(if (landscapeBar) 46.dp else if (phoneBar) 56.dp else 52.dp)) {
+                        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(if (landscapeBar) 46.dp else if (phoneBar) 56.dp else 52.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {   // 02.12.2026: нижняя панель одной картинкой
                             items.forEachIndexed { i, (label, icon) ->
                                 val selected = if (i == items.lastIndex) showSettings else (!showSettings && tab == i)
                                 val col = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)

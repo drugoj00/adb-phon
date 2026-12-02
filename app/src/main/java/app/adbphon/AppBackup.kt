@@ -212,6 +212,22 @@ object AppBackup {
         }
     }
 
+    /**
+     * 02.12.2026 (правило 32: копия без системного окна кладётся и в «Загрузки», и в папку программы): оба файла с одним именем и временем;
+     * если одно из мест недоступно, записывается в другое; пустой результат только когда не записалось нигде.
+     */
+    fun saveBoth(ctx: Context, data: ByteArray): List<File> {
+        val name = defaultName()
+        val dirs = listOfNotNull(
+            runCatching { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).also { it.mkdirs() } }.getOrNull(),
+            ctx.getExternalFilesDir(null) ?: ctx.filesDir,
+        ).distinct()
+        val out = ArrayList<File>()
+        for (d in dirs) runCatching { val f = File(d, name); f.writeBytes(data); out += f }
+        if (out.isEmpty()) throw java.io.IOException("cannot write backup")
+        return out
+    }
+
     /** Сохранить в выбранную папку (SAF) или в Загрузки. Возвращает показываемое имя и файл (для «Поделиться»; для SAF файла нет). */
     fun saveAnywhere(ctx: Context, data: ByteArray, name: String = defaultName()): Pair<String, File?> {
         val tree = SettingsBackup.folder(ctx)
