@@ -947,6 +947,9 @@ fun DeviceMenu(vm: MainViewModel, f: Found, expanded: Boolean, name: String? = n
             text = { Text(stringResource(R.string.copy_name)) }, onClick = { onDismiss(); copyText(dctx, name?.takeIf { it.isNotBlank() } ?: vm.names[f.host] ?: f.host) })
         androidx.compose.material3.DropdownMenuItem(
             text = { Text(stringResource(R.string.copy_addr)) }, onClick = { onDismiss(); copyText(dctx, f.host + if (f.kind == "wifi") ":" + f.port else "") })
+        // 02.12.2026 (код 107): убрать устройство из списков «Связи» (кроме этого телефона)
+        if (!f.self) androidx.compose.material3.DropdownMenuItem(
+            text = { Text(stringResource(R.string.menu_forget_dev)) }, onClick = { onDismiss(); vm.forgetDevice(f) })
     }
 }
 

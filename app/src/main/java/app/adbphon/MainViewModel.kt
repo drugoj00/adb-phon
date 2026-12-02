@@ -357,6 +357,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         persistFavs()
     }
 
+    /** 02.12.2026 (код 107): «Забыть» в меню долгого нажатия: убрать устройство из «Сохранённых», из «Последнего подключения» (после этого к нему само не подключаемся) и из текущего списка найденных. Имя устройства и текущее подключение не трогаем; найденное в сети появится снова при новом поиске. Свой телефон не трогаем (его подключение идёт через root и порт 5555 само). */
+    fun forgetDevice(f: Found) {
+        if (f.self) return
+        if (favs.removeAll { it.host == f.host && it.port == f.port }) persistFavs()
+        if (lastDevice?.let { it.host == f.host && it.port == f.port } == true) { lastDevice = null; prefs.edit().remove("last").apply() }
+        found.removeAll { it.host == f.host && it.port == f.port }
+    }
+
     fun favAsFound(f: Fav) = Found(f.host, f.port, f.kind, f.host in Discovery.myAddresses(ctx))
 
     fun connectFav(f: Fav) = connectFound(favAsFound(f))
