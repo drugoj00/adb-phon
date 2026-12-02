@@ -18,7 +18,7 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 28.0.** [ADB-phon-28.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `3e8028f5821efcb2fbd632324db842fe7c0490131c7dd89e7d4a630acfb7b626`
+SHA-256: `c9f391700353044fb66649001e9edea937d7ae619d08e951c5eda036e33045b6`
 
 ## What's new in 28.0
 
@@ -26,7 +26,8 @@ Lists in Files and Sources scroll much more smoothly, especially on weak TV boxe
 Moving the selection with the remote across rows is lighter  
 Small folders open and close with a smooth animation  
 The dot to the left of the rows is removed, Properties stay in the row menu  
-A settings backup is saved to Downloads and to the app folder at once, and restoring shows a list of backups
+A settings backup is saved to Downloads and to the app folder at once, and restoring shows a list of backups  
+Your own list font: files up to 32 MB (was 3 MB), a large font is loaded in the background
 
 ## What was new in 27.0
 
@@ -46,7 +47,7 @@ A settings backup is saved to Downloads and to the app folder at once, and resto
 - “On-screen buttons” work through the accessibility service
 - Moving a backup with data to another device needs the same app signature
 - Video and music from archives, ADB devices and root are still copied first
-- Your own font: .ttf, .otf or .ttc files up to 3 MB; letters missing in the font are drawn with the normal font
+- Your own font: .ttf, .otf or .ttc files up to 32 MB; letters missing in the font are drawn with the normal font
 
 ## Features
 
