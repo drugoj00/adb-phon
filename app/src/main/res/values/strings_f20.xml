@@ -60,11 +60,13 @@
     <string name="pk_to">Choose a folder</string>
     <string name="set_list_font">Own font for lists</string>
     <string name="font_none">not chosen</string>
-    <string name="set_list_font_hint">A .ttf or .otf file, up to 3 MB. Used in the file and app lists; “Remove” brings the previous font back. If the file picker does not open here: in Files, long press the font file, “Use as list font”. Letters missing from the font are drawn with the normal font.</string>
+    <string name="set_list_font_hint">A .ttf or .otf file, up to 32 MB. Used in the file and app lists; “Remove” brings the previous font back. If the file picker does not open here: in Files, long press the font file, “Use as list font”. Letters missing from the font are drawn with the normal font.</string>
     <string name="font_pick">Choose file</string>
     <string name="font_remove">Remove</string>
     <string name="font_done">List font: %1$s</string>
     <string name="font_bad">This is not a usable font file. The font was not changed.</string>
+    <string name="font_big">This font file is larger than 32 MB. The font was not changed.</string>
+    <string name="font_heavy">Large font (%1$s MB): lists may be slower on weak TV boxes. It is not included in the settings backup, so choose it again after restoring.</string>
     <string name="font_no_picker">This device has no file picker. In Files: long press the font file.</string>
     <string name="font_use">Use as list font</string>
 </resources>
