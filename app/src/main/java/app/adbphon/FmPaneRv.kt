@@ -501,6 +501,7 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
         AndroidView(
             factory = { c ->
                 val rv = RecyclerView(c)
+                rv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS   // 02.12.2026: у списков автозаполнение Google на приставке стоило до 50 мс на кадр раскрытия папки
                 bindTreeOwners(rv)
                 rv.layoutManager = LinearLayoutManager(c); rv.itemAnimator = null; rv.setItemViewCacheSize(0); rv.clipToPadding = false; rv.clipChildren = false; rv.isFocusable = false
                 rv.overScrollMode = View.OVER_SCROLL_NEVER; rv.adapter = adapter

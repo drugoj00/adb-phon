@@ -38,7 +38,10 @@ object CustomFont {
     private const val FILE = "custom.ttf"
     private const val KEY_NAME = "font_name"
     private const val KEY_UNPROVEN = "font_unproven"
-    private const val MAX_BYTES = 3L * 1024 * 1024   // столько же берёт копия настроек
+    // 02.12.2026 (4PDA wad72: шрифт 9,1 МБ не принимался): лимит 32 МБ. Файл копируется потоком по 64 КБ в фоне, не целиком в памяти.
+    // В копию настроек шрифт входит только до 3 МБ (AppBackup.MAX_MEDIA_FILE: копия собирается в памяти), больший не входит и называется в списке «не вошло».
+    private const val MAX_BYTES = 32L * 1024 * 1024
+    const val HEAVY_BYTES = 8L * 1024 * 1024
     val EXTENSIONS = setOf("ttf", "otf", "ttc")
 
     var typeface: Typeface? = null
@@ -116,8 +119,13 @@ object CustomFont {
         }
     }
 
-    /** Принять новый файл. Возвращает false и ничего не меняет, если это не годный шрифт. */
-    fun install(ctx: Context, input: InputStream, shown: String): Boolean {
+    /** Результат приёма файла: 0 принят, 1 не шрифт, 2 больше лимита. */
+    const val OK = 0
+    const val BAD = 1
+    const val BIG = 2
+
+    /** Скопировать поток во временный файл и проверить (вызывать в фоне). Возвращает код результата; временный файл остаётся только при OK. */
+    private fun stage(ctx: Context, input: InputStream): Int {
         val dir = File(ctx.applicationContext.filesDir, DIR).apply { mkdirs() }
         val tmp = File(dir, "new.tmp")
         try {
@@ -128,14 +136,21 @@ object CustomFont {
                     val n = input.read(buf)
                     if (n < 0) break
                     total += n
-                    require(total <= MAX_BYTES) { "size" }
+                    if (total > MAX_BYTES) { tmp.delete(); AppLog.i("Font", "шрифт больше лимита"); return BIG }
                     out.write(buf, 0, n)
                 }
             }
             check(tmp)
         } catch (e: Exception) {
-            tmp.delete(); AppLog.i("Font", "шрифт не принят: " + e.message); return false
+            tmp.delete(); AppLog.i("Font", "шрифт не принят: " + e.message); return BAD
         }
+        return OK
+    }
+
+    /** Применить подготовленный файл (главный поток: меняет состояние интерфейса). Возвращает false и возвращает прежний шрифт при неудаче. */
+    private fun apply(ctx: Context, shown: String): Boolean {
+        val dir = File(ctx.applicationContext.filesDir, DIR)
+        val tmp = File(dir, "new.tmp")
         val f = file(ctx)
         val old = File(dir, "old.tmp")
         old.delete()
@@ -156,6 +171,28 @@ object CustomFont {
         return true
     }
 
+    /** Принять новый файл из потока (вызывать в корутине, не на главном потоке запись и проверка идут в фоне). Возвращает false и ничего не меняет, если это не годный шрифт или он слишком большой. */
+    suspend fun install(ctx: Context, input: InputStream, shown: String): Boolean = installResult(ctx, input, shown) == OK
+
+    /** То же, но с кодом результата: сообщение «больше 32 МБ» отличается от «это не шрифт». */
+    suspend fun installResult(ctx: Context, input: InputStream, shown: String): Int {
+        val code = withContext(Dispatchers.IO) { stage(ctx, input) }
+        if (code != OK) return code
+        return if (withContext(Dispatchers.Main) { apply(ctx, shown) }) OK else BAD
+    }
+
+    /** Сообщение пользователю о результате (три языка); для больших шрифтов добавляет предупреждение. */
+    fun message(ctx: Context, code: Int, shown: String): String = when (code) {
+        OK -> ctx.getString(R.string.font_done, shown) + sizeNote(ctx)
+        BIG -> ctx.getString(R.string.font_big)
+        else -> ctx.getString(R.string.font_bad)
+    }
+
+    private fun sizeNote(ctx: Context): String {
+        val len = file(ctx).length()
+        return if (len > HEAVY_BYTES) "\n" + ctx.getString(R.string.font_heavy, (len / 1048576).toString()) else ""
+    }
+
     /** Вернуть прежний шрифт (обычный или узкий, как было выбрано). */
     fun remove(ctx: Context) {
         file(ctx).delete()
@@ -167,9 +204,9 @@ object CustomFont {
     fun installFromPath(path: String) {
         val ctx = Fm.sctx
         Fm.scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { File(path).inputStream().use { stream -> stream.readBytes() } }.getOrNull() }
-            val done = ok != null && install(ctx, ok.inputStream(), path.substringAfterLast('/'))
-            Fm.say(if (done) Fm.str(R.string.font_done, path.substringAfterLast('/')) else Fm.str(R.string.font_bad))
+            val shown = path.substringAfterLast('/')
+            val code = runCatching { File(path).inputStream().use { stream -> installResult(ctx, stream, shown) } }.getOrDefault(BAD)
+            Fm.say(message(ctx, code, shown))
         }
     }
 
@@ -187,11 +224,8 @@ fun CustomFontSetting() {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val shown = CustomFont.displayName(ctx, uri)
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching { ctx.contentResolver.openInputStream(uri)?.use { s -> s.readNBytesCompat(4 * 1024 * 1024) } }.getOrNull()
-            }
-            val done = bytes != null && CustomFont.install(ctx.applicationContext, bytes.inputStream(), shown)
-            Toast.makeText(ctx, if (done) ctx.getString(R.string.font_done, shown) else ctx.getString(R.string.font_bad), Toast.LENGTH_LONG).show()
+            val code = runCatching { ctx.contentResolver.openInputStream(uri)?.use { s -> CustomFont.installResult(ctx.applicationContext, s, shown) } }.getOrNull() ?: 1
+            Toast.makeText(ctx, CustomFont.message(ctx, code, shown), Toast.LENGTH_LONG).show()
         }
     }
     Collapsible(stringResource(R.string.set_list_font) + ": " + (CustomFont.name ?: stringResource(R.string.font_none))) {
@@ -203,16 +237,4 @@ fun CustomFontSetting() {
             if (CustomFont.name != null) EqBtn(removeLabel) { CustomFont.remove(ctx.applicationContext) } else null,
         ))
     }
-}
-
-/** Прочитать не больше [limit] байт (InputStream.readNBytes есть только с Android 13). */
-private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buf = ByteArray(64 * 1024)
-    while (out.size() < limit) {
-        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buf, 0, n)
-    }
-    return out.toByteArray()
 }

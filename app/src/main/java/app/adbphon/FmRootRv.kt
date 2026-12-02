@@ -932,6 +932,7 @@ internal fun FmRootRvList(p: FmPane, model: RootModel, tv: Boolean, st: RvState,
         AndroidView(
             factory = { c ->
                 val rv = RecyclerView(c)
+                rv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS   // 02.12.2026: у списков автозаполнение Google на приставке стоило до 50 мс на кадр раскрытия папки
                 bindTreeOwners(rv)
                 rv.layoutManager = LinearLayoutManager(c)
                 rv.itemAnimator = null
