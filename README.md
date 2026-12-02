@@ -16,11 +16,19 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 27.0.** [ADB-phon-27.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 28.0.** [ADB-phon-28.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `c0aeb832b6b4c6c5a748dc93055153eec427642a55d2b1b5427be7de2427c8a6`
+SHA-256: `3e8028f5821efcb2fbd632324db842fe7c0490131c7dd89e7d4a630acfb7b626`
 
-## What's new in 27.0
+## What's new in 28.0
+
+Lists in Files and Sources scroll much more smoothly, especially on weak TV boxes  
+Moving the selection with the remote across rows is lighter  
+Small folders open and close with a smooth animation  
+The dot to the left of the rows is removed, Properties stay in the row menu  
+A settings backup is saved to Downloads and to the app folder at once, and restoring shows a list of backups
+
+## What was new in 27.0
 
 - Your own font for the file and app lists: from settings or by long pressing a font file
 - Copy and Move are now one button: the dialog has “Copy” on the left, “Move” on the right and “Cancel” below
@@ -98,7 +106,7 @@ SHA-256: `c0aeb832b6b4c6c5a748dc93055153eec427642a55d2b1b5427be7de2427c8a6`
 
 ## Quick start
 
-1. Download ADB-phon-27.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-28.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
