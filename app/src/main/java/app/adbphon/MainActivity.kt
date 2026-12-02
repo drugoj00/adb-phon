@@ -113,6 +113,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -776,11 +777,14 @@ fun ConnectScreen(vm: MainViewModel) {
                     Text(stringResource(R.string.fav_title), fontWeight = FontWeight.Bold)
                     vm.favs.toList().forEach { f ->
                         var menu by remember { mutableStateOf(false) }
+                        val keyState = remember { BooleanArray(2) }
                         val haptic = LocalHapticFeedback.current
                         val cur = vm.isCurrent(vm.favAsFound(f))   // подключённое: чёрный фон, белый текст
                         NoSelBox {
                         Row(Modifier.fillMaxWidth().then(if (cur) Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
-                            .combinedClickable(onClick = { vm.connectFav(f) }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
+                            .deviceMenuMouse { menu = true }
+                            .deviceMenuKeys(keyState) { menu = true }
+                            .combinedClickable(onClick = { if (keyState[0]) keyState[0] = false else vm.connectFav(f) }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
                             .padding(vertical = 4.dp, horizontal = if (cur) 6.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
                             val favSpec = CustomIcons.spec("v:" + f.host)
                             if (favSpec != null) CustomIconView(favSpec, 24.dp) else Icon(Icons.Filled.Star, null, tint = if (cur) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
@@ -900,13 +904,16 @@ fun ConnectScreen(vm: MainViewModel) {
 @Composable
 fun FoundRow(vm: MainViewModel, f: Found, onStar: (Found) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val keyState = remember { BooleanArray(2) }
     val haptic = LocalHapticFeedback.current
     val cur = vm.isCurrent(f)   // подключённое устройство: чёрный фон, белый текст
     val fg = if (cur) MaterialTheme.colorScheme.onPrimary else Color.Unspecified
     NoSelBox {
     Row(
         Modifier.fillMaxWidth().then(if (cur) Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
-            .combinedClickable(onClick = { vm.connectFound(f) }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
+            .deviceMenuMouse { menu = true }
+            .deviceMenuKeys(keyState) { menu = true }
+            .combinedClickable(onClick = { if (keyState[0]) keyState[0] = false else vm.connectFound(f) }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
             .padding(vertical = 3.dp, horizontal = if (cur) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -926,6 +933,36 @@ fun FoundRow(vm: MainViewModel, f: Found, onStar: (Found) -> Unit) {
 
 /** Подключённое устройство в списке: фон цвета заголовка статуса (основной цвет темы), текст — контрастный цвет на нём. */
 private fun Modifier.connectedRowStyle(dark: Boolean): Modifier = this
+
+/** 02.12.2026 (код 107): пульт. На строке устройства (в фокусе сама строка, не её кнопка) клавиша «Меню» или долгое «ОК» открывает то же меню, что долгое нажатие пальцем; обычное короткое «ОК» работает как раньше, а нажатие после долгого «ОК» не подключает устройство (флаг state[0]). state[1]: в фокусе сама строка. */
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.deviceMenuKeys(state: BooleanArray, open: () -> Unit): Modifier = this
+    .onFocusChanged { state[1] = it.isFocused }
+    .onPreviewKeyEvent { e ->
+        if (!state[1]) false
+        else {
+            val k = e.key
+            val ok = k == androidx.compose.ui.input.key.Key.DirectionCenter || k == androidx.compose.ui.input.key.Key.Enter || k == androidx.compose.ui.input.key.Key.NumPadEnter
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                val rc = e.nativeKeyEvent.repeatCount
+                if (k == androidx.compose.ui.input.key.Key.Menu) { open(); true }
+                else if (ok && rc == 0) { state[0] = false; false }
+                else if (ok && rc == 1) { state[0] = true; true }   // долгое «ОК»: меню откроется, когда кнопку отпустят (иначе отпускание попало бы в первый пункт меню)
+                else ok && rc > 1
+            } else if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp && ok && state[0]) { state[0] = false; open(); true }
+            else false
+        }
+    }
+
+/** 02.12.2026 (код 108): мышь. Правая кнопка на строке устройства открывает то же меню, что долгое нажатие (долгий щелчок левой кнопкой работает у строки сам). */
+fun Modifier.deviceMenuMouse(open: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; open() }
+        }
+    }
+}
 
 /** Меню долгого нажатия на устройство: «Отключить», если оно подключено, иначе «Подключить». */
 @Composable
