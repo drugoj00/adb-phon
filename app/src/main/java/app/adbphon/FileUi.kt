@@ -86,6 +86,23 @@ object UiPrefs {
     /** 26.11.2026 (слово владелицы): цвет закрашенного квадратика отметки: 0 как в теме, 1 свой. */
     var checkMode by mutableStateOf(0)
     var checkCustom by mutableStateOf(0xFF43A047.toInt())
+    /** 03.12.2026 (4PDA, wad72): метка отмеченного файла: 0 обычный квадратик, 1 малая (по умолчанию), 2 без метки (выбор показывает фон и цвет текста). */
+    var markSize by mutableStateOf(1)
+    /** Цвет фона отмеченной строки: 0 от основного цвета темы, 1 свой [selBg]. */
+    var selBgMode by mutableStateOf(0)
+    var selBg by mutableStateOf(0xFFFFE082.toInt())
+    /** Цвет текста отмеченной строки: 0 как обычно, 1 свой [selText]. */
+    var selTextMode by mutableStateOf(0)
+    var selText by mutableStateOf(0xFF000000.toInt())
+    /** Ключ вида отметки для сравнения моделей строк: при смене настроек строки перерисовываются. */
+    fun lookKey(): Int = (((markSize * 31 + selBgMode) * 31 + selBg) * 31 + selTextMode) * 31 + selText
+    /** Фон отмеченной строки (0: по умолчанию от [prim]). */
+    fun selBgColor(prim: Int, a: Float): Int = if (selBgMode == 1) (selBg and 0x00FFFFFF) or ((0.55f * 255).toInt() shl 24) else (prim and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
+    fun setMarkSize(ctx: Context, v: Int) { markSize = v.coerceIn(0, 2); sp(ctx).edit().putInt("mark_size", markSize).apply() }
+    fun setSelBgTheme(ctx: Context) { selBgMode = 0; sp(ctx).edit().putInt("sel_bg_mode", 0).apply() }
+    fun setSelBg(ctx: Context, c: Int) { selBg = c; selBgMode = 1; sp(ctx).edit().putInt("sel_bg", c).putInt("sel_bg_mode", 1).apply() }
+    fun setSelTextTheme(ctx: Context) { selTextMode = 0; sp(ctx).edit().putInt("sel_text_mode", 0).apply() }
+    fun setSelText(ctx: Context, c: Int) { selText = c; selTextMode = 1; sp(ctx).edit().putInt("sel_text", c).putInt("sel_text_mode", 1).apply() }
     var arrowCustom by mutableStateOf(0xFF1E88E5.toInt())
     /** 20.11.2026: компактные отступы дерева (точка слева, шаг уровня, стрелка): строки шире, место освобождается; по умолчанию включено. */
     var compactTree by mutableStateOf(true)
@@ -115,6 +132,11 @@ object UiPrefs {
         arrowCustom = p.getInt("arrow_custom", 0xFF1E88E5.toInt())
         checkMode = p.getInt("check_mode", 0).coerceIn(0, 1)
         checkCustom = p.getInt("check_custom", 0xFF43A047.toInt())
+        markSize = p.getInt("mark_size", 1).coerceIn(0, 2)
+        selBgMode = p.getInt("sel_bg_mode", 0).coerceIn(0, 1)
+        selBg = p.getInt("sel_bg", 0xFFFFE082.toInt())
+        selTextMode = p.getInt("sel_text_mode", 0).coerceIn(0, 1)
+        selText = p.getInt("sel_text", 0xFF000000.toInt())
         compactTree = p.getBoolean("compact_tree", true)
         sideScroll = p.getBoolean("side_scroll", false)
         sideScale = p.getInt("side_scale", 0).coerceIn(0, 2)

@@ -1435,7 +1435,12 @@ object Fm {
             var t = 0L
             for (n in list) {
                 val item = src.items.firstOrNull { it.name == n }
-                t += if (src.src == "local") LocalOps.size(java.io.File(join(src.path, n))) else if (srcArc != null) srcArc.sizeOf(join(src.path, n)) else if (item != null && !item.isDir) item.size else if (item != null) { val s = rsize(join(src.path, n)); if (s < 0) return@total -1L; s } else return@total -1L
+                t += if (src.src == "local") LocalOps.size(java.io.File(join(src.path, n))) else if (srcArc != null) srcArc.sizeOf(join(src.path, n)) else if (item != null && !item.isDir) item.size else if (item != null) { val s = rsize(join(src.path, n)); if (s < 0) return@total -1L; s } else {
+                    // 03.12.2026: источник открыт деревом «Источники» (списка панели нет): размер берётся у самой записи, иначе полоска не знала объёма
+                    val nd = try { st.stat(join(src.path, n)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { null }
+                    if (nd == null) return@total -1L
+                    if (!nd.isDir) nd.size else { val s = rsize(join(src.path, n)); if (s < 0) return@total -1L; s }
+                }
             }
             t
         }
@@ -1846,6 +1851,8 @@ object Fm {
             val set = withContext(Dispatchers.IO) { runCatching { ApkSets.setAround(sctx, java.io.File(f)) }.getOrNull() }
             if (set != null) { installSet(set, quiet); return@launch }
         }
+        // 03.12.2026: связь ADB/root поднимается заранее (до выбора пути установки), иначе вместо тихой установки открывалось системное окно, которое у части устройств отказывает
+        if (quiet && !Adb.isConnected && !FmIo.remote) withTimeoutOrNull(8000L) { runCatching { FmIo.ensurePriv() } }
         if (quiet && Adb.isConnected && !FmIo.remote && p.src == "local") {
             val lf = java.io.File(f)
             val af = ApkFile(it.name, android.net.Uri.fromFile(lf), lf.length(), lf)
@@ -1877,6 +1884,7 @@ object Fm {
 
     /** Установка набора из частей APK одной папки: окно «Установка» с названием, версиями и числом частей, затем ход (ADB/root) или сессия системы. */
     private suspend fun installSet(set: ApkFile, quiet: Boolean) {
+        if (quiet && !Adb.isConnected && !FmIo.remote) withTimeoutOrNull(8000L) { runCatching { FmIo.ensurePriv() } }
         val meta = withContext(Dispatchers.IO) { runCatching { ApkInfo.readFor(sctx, set) }.getOrNull() }
         val metas = mapOf(set.name to meta)
         dlg = FmDlg.InstallConfirm(listOf(set), metas) { wipe ->

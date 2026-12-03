@@ -94,6 +94,27 @@ fun FilesCheckColorSetting() {
         EqChoice(stringResource(R.string.check_theme), UiPrefs.checkMode == 0) { UiPrefs.setCheckTheme(ctx) },
         EqChoice(stringResource(R.string.arrow_custom), UiPrefs.checkMode == 1) { dlg = true },
     ), perRow = 2)
+    // 03.12.2026 (4PDA wad72): вид отметки файла: метка (размер), фон и цвет текста отмеченной строки
+    var dlgBg by remember { mutableStateOf(false) }
+    var dlgTx by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.mark_size_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
+    EqChoices(listOf(
+        EqChoice(stringResource(R.string.mark_big), UiPrefs.markSize == 0) { UiPrefs.setMarkSize(ctx, 0) },
+        EqChoice(stringResource(R.string.mark_small), UiPrefs.markSize == 1) { UiPrefs.setMarkSize(ctx, 1) },
+        EqChoice(stringResource(R.string.mark_none), UiPrefs.markSize == 2) { UiPrefs.setMarkSize(ctx, 2) },
+    ), perRow = 3)
+    Text(stringResource(R.string.sel_bg_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
+    EqChoices(listOf(
+        EqChoice(stringResource(R.string.check_theme), UiPrefs.selBgMode == 0) { UiPrefs.setSelBgTheme(ctx) },
+        EqChoice(stringResource(R.string.arrow_custom), UiPrefs.selBgMode == 1) { dlgBg = true },
+    ), perRow = 2)
+    Text(stringResource(R.string.sel_text_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
+    EqChoices(listOf(
+        EqChoice(stringResource(R.string.sel_text_normal), UiPrefs.selTextMode == 0) { UiPrefs.setSelTextTheme(ctx) },
+        EqChoice(stringResource(R.string.arrow_custom), UiPrefs.selTextMode == 1) { dlgTx = true },
+    ), perRow = 2)
+    if (dlgBg) PaletteDialog(stringResource(R.string.sel_bg_title), UiPrefs.selBg.takeIf { UiPrefs.selBgMode == 1 }, { UiPrefs.setSelBg(ctx, it) }) { dlgBg = false }
+    if (dlgTx) PaletteDialog(stringResource(R.string.sel_text_title), UiPrefs.selText.takeIf { UiPrefs.selTextMode == 1 }, { UiPrefs.setSelText(ctx, it) }) { dlgTx = false }
     // 27.11.2026 (4PDA wad72, пост 146236023): образец без подписей принимали за кнопки, поэтому у каждого квадратика своя подпись
     Text(stringResource(R.string.check_ex_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

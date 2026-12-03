@@ -104,7 +104,16 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
     var resultOk by remember { mutableStateOf(false) }
     var resultText by remember { mutableStateOf("") }
     val run = remember { InstRun() }
-    val viaAdb = Adb.isConnected && !FmIo.remote
+    // 03.12.2026: до нажатия «Установить» пробуем поднять связь ADB/root (как это делает окно «Установка»), иначе при пока не поднятой связи открывался
+    // системный установщик, который у части устройств отказывает (владелица: Vision 3.0 -> 4.0 «системное окно получило отказ»)
+    var linkTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (!Adb.isConnected && !FmIo.remote) {
+            kotlinx.coroutines.withTimeoutOrNull(8000L) { runCatching { FmIo.ensurePriv() } }
+            linkTick++
+        }
+    }
+    val viaAdb = linkTick >= 0 && Adb.isConnected && !FmIo.remote
     // 23.11.2026 (18.0): способ фиксируется при нажатии «Установить»: помощник ADB мог подняться во время установки системной сессией, а подпись менялась на «ADB»
     var lockedVia by remember { mutableStateOf<Boolean?>(null) }
     val methodName = stringResource(if (lockedVia == false) R.string.silent_m_system else if (Adb.isRoot && !FmIo.remote) R.string.silent_m_root else if (lockedVia ?: viaAdb) R.string.silent_m_adb else R.string.silent_m_system)
@@ -284,7 +293,10 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
                                 (if (run.total > 1) "  ·  " + stringResource(R.string.ii_prog_count, run.index.coerceAtLeast(1), run.total) else ""),
                             fontSize = 13.sp, lineHeight = 16.sp,
                         )
+                        InstTicker(run)
                         ThemedProgress({ run.overall }, Modifier.fillMaxWidth())   // 20.11.2026: без бегущей полоски (этапы установки)
+                        // 03.12.2026: пока Android проверяет и оптимизирует пакет, под шкалой объясняется, почему она ползёт медленно
+                        if (run.phase == 2 && run.tick >= 0 && run.stageSec >= 3) Text(stringResource(R.string.ii_ph_install_hint), fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
                         Text(stringResource(if (run.phase == 4) R.string.ii_ph_system_hint else R.string.ii_slow_hint), fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .75f))
                     }
                     if (stage == 3) {

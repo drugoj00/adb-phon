@@ -98,7 +98,11 @@ object ApkInfo {
         val pi = pm.getPackageArchiveInfo(path, flags()) ?: return@runCatching null
         val ai = pi.applicationInfo ?: return@runCatching null
         ai.sourceDir = path; ai.publicSourceDir = path
-        val label = runCatching { ai.loadLabel(pm).toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: pi.packageName
+        // 03.12.2026: у старых apk (например, Android Terminal Emulator 1.0.52) loadLabel отдаёт путь ресурса «res/color/...xml» вместо названия: такая подпись отбрасывается
+        // и когда вместо названия приходит имя класса приложения (EarthCam TV: «...daggerdependencyinjection.App»)
+        fun okLabel(s: String?) = s != null && s.isNotBlank() && !s.startsWith("res/") && !s.endsWith(".xml") && s != ai.name && s != ai.className
+        val label = runCatching { ai.loadLabel(pm).toString() }.getOrNull()?.takeIf { okLabel(it) }
+            ?: ai.nonLocalizedLabel?.toString()?.takeIf { okLabel(it) } ?: pi.packageName
         val icon = runCatching {
             val d = ai.loadIcon(pm)
             Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, 96, 96); d.draw(Canvas(b)) }.asImageBitmap()
@@ -132,12 +136,27 @@ class InstRun {
     var total by mutableIntStateOf(0)
     var name by mutableStateOf("")
     /** 0 подготовка, 1 передача файла, 2 установка, 3 копирование OBB, 4 (сессия системного установщика) ожидается ответ в системном окне. */
-    var phase by mutableIntStateOf(0)
+    private var phaseState by mutableIntStateOf(0)
+    var phase: Int
+        get() = phaseState
+        set(v) {
+            // 03.12.2026: время входа в этап «установка системой» для плавного доползания шкалы с 90% (wad72: «стоит на 90-95%»)
+            if ((v == 2 || v == 4) && !(phaseState == 2 || phaseState == 4)) stageAt = android.os.SystemClock.elapsedRealtime()
+            phaseState = v
+        }
+    @Volatile var stageAt = 0L
+    /** Тикер перерисовки: пока идёт этап установки системой, шкала понемногу ползёт (обновляет InstProgressView). */
+    var tick by mutableLongStateOf(0L)
+    /** Сколько секунд идёт этап установки системой (для подсказки). */
+    val stageSec: Int get() = if (phaseState == 2 && stageAt > 0) ((android.os.SystemClock.elapsedRealtime() - stageAt) / 1000).toInt() else 0
     /** 20.11.2026 (правило владелицы по полоскам): общий ход 0..1 без бегущей анимации: по файлам, внутри файла передача по байтам (до 90%), установка системой держит 90% до конца файла. */
     val overall: Float get() {
         if (finished) return 1f
         val n = total.coerceAtLeast(1)
-        val stage = if (phase == 2 || phase == 4) 0.9f else if (all > 0) (done.toFloat() / all).coerceIn(0f, 1f) * 0.9f else 0f
+        tick
+        // этап установки системой: 90% -> плавно к 99% (объём неизвестен, Android проверяет и оптимизирует пакет), на 100% не доходит до конца файла
+        val crawl = if ((phase == 2 || phase == 4) && stageAt > 0) 0.09f * (1f - Math.exp(-(android.os.SystemClock.elapsedRealtime() - stageAt) / 15000.0).toFloat()) else 0f
+        val stage = if (phase == 2 || phase == 4) 0.9f + crawl else if (all > 0) (done.toFloat() / all).coerceIn(0f, 1f) * 0.9f else 0f
         return ((index.coerceAtLeast(1) - 1 + stage) / n).coerceIn(0f, 1f)
     }
     var done by mutableLongStateOf(0L)
@@ -152,6 +171,14 @@ class InstRun {
     var background by mutableStateOf(false)
     /** 7.6: «Остановить»: оставшиеся файлы не ставятся (текущий файл дожимается). */
     @Volatile var stop = false
+}
+
+/** Тикер перерисовки шкалы на этапе установки системой (доползание 90% -> 99%). */
+@Composable
+internal fun InstTicker(run: InstRun) {
+    androidx.compose.runtime.LaunchedEffect(run.phase, run.index) {
+        while (run.phase == 2 || run.phase == 4) { run.tick = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(400) }
+    }
 }
 
 private fun mbText(b: Long): String = String.format(Locale.US, "%.1f", b / 1048576.0)
@@ -308,6 +335,7 @@ fun InstProgressView(run: InstRun) {
         } else {
             Text(stringResource(R.string.ii_prog_title) + if (run.total > 1) "  ·  " + stringResource(R.string.ii_prog_count, run.index.coerceAtLeast(1), run.total) else "", color = t.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             val frac = (run.done.toFloat() / run.all.coerceAtLeast(1L)).coerceIn(0f, 1f)
+            InstTicker(run)
             // передача файла: полоска по байтам; установка системой (проверка и запись пакета, объём неизвестен): этапы, полоска стоит на 90% файла и без бегущей анимации
             ThemedProgress({ run.overall }, Modifier.fillMaxWidth().height(6.dp), t.accent)
             if (run.name.isNotEmpty()) Text(run.name, color = t.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -317,6 +345,7 @@ fun InstProgressView(run: InstRun) {
                 color = t.hint, fontSize = 11.sp,
             )
             // 22.11.2026: системное окно подтверждения уже открыто: что делать, повторно запускать не нужно
+            if (run.phase == 2 && run.tick >= 0 && run.stageSec >= 3) Text(stringResource(R.string.ii_ph_install_hint), color = t.sub, fontSize = 12.sp, lineHeight = 15.sp)
             if (run.phase == 4) Text(stringResource(R.string.ii_ph_system_hint), color = t.sub, fontSize = 12.sp, lineHeight = 15.sp)
         }
     }

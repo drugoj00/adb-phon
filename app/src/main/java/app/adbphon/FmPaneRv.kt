@@ -67,10 +67,10 @@ internal class PaneRvItem(val key: String, val item: FmItem?, val node: Any?, va
     val menuKey: String get() = if (depth == 0) (item?.name ?: key) else nodePath
 }
 
-internal class PaneModel(val sel: Boolean, val part: Boolean, val open: Boolean, val cnt: Pair<Int, Int>?, val iconKey: String?, val sub: String, val chkColor: Int = 0) {
+internal class PaneModel(val sel: Boolean, val part: Boolean, val open: Boolean, val cnt: Pair<Int, Int>?, val iconKey: String?, val sub: String, val chkColor: Int = 0, val look: Int = UiPrefs.lookKey()) {
     /** Значок, уже вычисленный при сборке описания (не входит в сравнение). */
     var si: StaticIcon? = null
-    override fun equals(other: Any?) = other is PaneModel && sel == other.sel && part == other.part && open == other.open && cnt == other.cnt && iconKey == other.iconKey && sub == other.sub && chkColor == other.chkColor
+    override fun equals(other: Any?) = other is PaneModel && sel == other.sel && part == other.part && open == other.open && cnt == other.cnt && iconKey == other.iconKey && sub == other.sub && chkColor == other.chkColor && look == other.look
     override fun hashCode() = ((((sel.hashCode() * 31 + part.hashCode()) * 31 + open.hashCode()) * 31 + (cnt?.hashCode() ?: 0)) * 31 + (iconKey?.hashCode() ?: 0)) * 31 + sub.hashCode()
 }
 
@@ -285,10 +285,15 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         }
         (textCol.layoutParams as LinearLayout.LayoutParams).marginStart = e.dp(if (dense) 8 else 10).toInt()
         title.text = NameWrap.fmt(f.name)
-        title.applyStyle(e, if (dense) 15f else 14f, if (dense) 17f else 18f, 700, e.content)
-        if (mm.sub.isNotEmpty()) { sub.visibility = VISIBLE; sub.text = mm.sub; sub.applyStyle(e, if (dense) 11f else 10f, if (dense) 13f else 12f, 600, e.alpha(e.content, .6f)) } else sub.visibility = GONE
-        chk.layoutParams = LinearLayout.LayoutParams(e.dp(if (tv) 40 else 34).toInt(), e.dp(if (tv) 40 else 34).toInt()).also { it2 -> it2.marginStart = e.dp(4).toInt(); it2.marginEnd = e.dp(4).toInt() }
-        chk.on = mm.sel; chk.part = mm.part; chk.parent = mm.sel && mm.open; chk.boxPx = e.dp(if (tv) 29f else 23.5f); chk.strokePx = e.dp(2f); chk.fill = mm.chkColor; chk.onSurface = e.onSurface; chk.invalidate()      // 24.11.2026: без этого галочка не перерисовывалась при смене отметки (жалоба wad72)
+        val txtCol = if (mm.sel && UiPrefs.selTextMode == 1) UiPrefs.selText else e.content
+        title.applyStyle(e, if (dense) 15f else 14f, if (dense) 17f else 18f, 700, txtCol)
+        if (mm.sub.isNotEmpty()) { sub.visibility = VISIBLE; sub.text = mm.sub; sub.applyStyle(e, if (dense) 11f else 10f, if (dense) 13f else 12f, 600, e.alpha(txtCol, .6f)) } else sub.visibility = GONE
+        // 03.12.2026 (wad72): размер метки по настройке: обычная / малая / без метки (тогда выбор виден по фону и цвету текста)
+        val mk = UiPrefs.markSize
+        val mkView = e.dp(if (mk == 0) (if (tv) 40f else 34f) else if (mk == 1) (if (tv) 26f else 20f) else 8f).toInt()
+        chk.layoutParams = LinearLayout.LayoutParams(mkView, if (mk == 0) mkView else e.dp(if (tv) 40f else 34f).toInt()).also { it2 -> it2.marginStart = e.dp(4).toInt(); it2.marginEnd = e.dp(4).toInt() }
+        chk.visibility = if (mk == 2) INVISIBLE else VISIBLE
+        chk.on = mm.sel; chk.part = mm.part; chk.parent = mm.sel && mm.open; chk.boxPx = if (mk == 0) e.dp(if (tv) 29f else 23.5f) else e.dp(if (tv) 16f else 13f); chk.strokePx = e.dp(if (mk == 0) 2f else 1.5f); chk.fill = mm.chkColor; chk.onSurface = e.onSurface; chk.invalidate()      // 24.11.2026: без этого галочка не перерисовывалась при смене отметки (жалоба wad72)
         (zone.layoutParams as LayoutParams).width = e.dp(if (tv) 76 else 64).toInt()
         val ck = countKey(p, f, fullOf(p, it))
         if (ck != null && mm.cnt == null && !FolderCounts.has(ck)) {
@@ -315,7 +320,7 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             c.drawRect(0f, 0f, w, h, paint)
             drawBlockFrame(c, e, paint, i.grp, i.gTop, i.gBot, w, h)
         }
-        val bg = if (mm.sel) e.alpha(e.prim, .20f) else 0
+        val bg = if (mm.sel) UiPrefs.selBgColor(e.prim, .20f) else 0
         if (bg != 0) { paint.style = Paint.Style.FILL; paint.color = bg; c.drawRect(0f, 0f, w, h, paint) }
         paint.style = Paint.Style.STROKE
         if (i.node != null && depth > 0) {

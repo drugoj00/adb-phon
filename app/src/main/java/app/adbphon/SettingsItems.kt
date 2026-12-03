@@ -388,6 +388,16 @@ fun SetItem(key: String, vm: MainViewModel) {
                 // 11.0: «Размер интерфейса»: средний пункт «Авто (по экрану)»: на автомагнитолах и планшетах с низкой плотностью интерфейс укрупняется сам; остальные пункты работают поверх
                 EqChoice(stringResource(if (!font && i == 1) R.string.sc_auto else scNames[i]), (if (font) AppScale.font else AppScale.ui) == v) { if (font) AppScale.setFont(ctx, v) else { AppScale.setUi(ctx, v) } }
             }, perRow = 2)
+            if (font) {
+                // 03.12.2026 (4PDA, wad72): плавный размер шрифта: шаг 1 pt вокруг основного текста 14 pt
+                val pt = Math.round(AppScale.font * 14f)
+                EqBtnRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ AppScale.setFont(ctx, (pt - 1).coerceAtLeast(8) / 14f) }, Modifier.fillMaxHeight()) { Text("−") }
+                    Text("$pt pt", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    OutlinedButton({ AppScale.setFont(ctx, (pt + 1).coerceAtMost(28) / 14f) }, Modifier.fillMaxHeight()) { Text("+") }
+                    OutlinedButton({ AppScale.setFont(ctx, 1.0f) }, Modifier.weight(1f, fill = false).fillMaxHeight()) { Text("↺ " + stringResource(R.string.sc_default), fontSize = 12.sp, textAlign = TextAlign.Center) }
+                }
+            }
             if (!font) {
                 Text(stringResource(R.string.sc_total, "%.2f".format(AppScale.total())), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 // 14.0: «−», «+» и «По умолчанию» одной высоты, даже если подпись последней переносится (EqBtnRow, Btn.kt)

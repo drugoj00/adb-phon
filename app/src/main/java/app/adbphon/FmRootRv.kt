@@ -207,7 +207,7 @@ internal class RvEnv(
 
 internal data class RowModel(
     val selected: Boolean, val chkOn: Boolean, val chkPart: Boolean, val hasChk: Boolean, val expanded: Boolean, val open: Boolean,
-    val chkParent: Boolean, val chkColor: Int,
+    val chkParent: Boolean, val chkColor: Int, val look: Int = UiPrefs.lookKey(),
     val cnt: Pair<Int, Int>?, val cntNow: Pair<Int, Int>?, val sub: String, val title: String, val offline: Boolean, val iconKey: String?,
 ) {
     /** Значок, уже вычисленный при сборке описания (не входит в сравнение): привязка строки не считает его второй раз. */
@@ -725,8 +725,11 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         // галочка
         if (model.hasChk) {
             chk.visibility = VISIBLE; chk.on = model.chkOn; chk.part = model.chkPart; chk.parent = model.chkParent
-            chk.boxPx = e.dp(if (tv) 29f else 23.5f); chk.strokePx = e.dp(2f); chk.fill = model.chkColor; chk.onSurface = e.onSurface
-            chk.layoutParams = LinearLayout.LayoutParams(e.dp(if (tv) 40 else 32).toInt(), e.dp(if (tv) 40 else 32).toInt()).also { it.marginStart = gap }
+            val mk = UiPrefs.markSize
+            chk.boxPx = if (mk == 0) e.dp(if (tv) 29f else 23.5f) else e.dp(if (tv) 16f else 13f); chk.strokePx = e.dp(if (mk == 0) 2f else 1.5f); chk.fill = model.chkColor; chk.onSurface = e.onSurface
+            val mkView = e.dp(if (mk == 0) (if (tv) 40f else 32f) else if (mk == 1) (if (tv) 26f else 20f) else 8f).toInt()
+            chk.layoutParams = LinearLayout.LayoutParams(mkView, e.dp(if (tv) 40f else 32f).toInt()).also { it.marginStart = gap }
+            chk.visibility = if (mk == 2) INVISIBLE else VISIBLE
             chk.invalidate()
         } else chk.visibility = GONE
         // число папок и файлов: грузится, когда строка на экране
@@ -775,7 +778,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         }
         // плашка и полоска выбора
         val blockHead = rr.grp > 0 && (rr.gTop and 2) != 0   // шапка блока (раскрытая папка) без отдельного оттенка: фон как у детей, выбор показывает только полоска слева
-        val bgc = if (mm.selected && !blockHead) e.alpha(e.prim, .22f) else if (mm.chkOn && rr.selE != null) e.alpha(e.prim, .12f)
+        val bgc = if (mm.selected && !blockHead) e.alpha(e.prim, .22f) else if (mm.chkOn && rr.selE != null) UiPrefs.selBgColor(e.prim, .12f)
         else 0
         if (rr.grp == 0 && rr.header == 0) { bgPaint.style = Paint.Style.FILL; bgPaint.color = closedBg(isDarkTheme(e.onSurface), e.prim); c.drawRect(0f, 0f, w, h, bgPaint) }
         if (rr.grp > 0) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
@@ -255,11 +256,54 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
     /** Список этой папки, прочитанный в прошлый раз (показывается сразу, пока читается свежий). null: папку ещё не читали. */
     suspend fun cached(path: String): List<FsEntry>? = withContext(Dispatchers.IO) { CloudListCache.get(ctx, remote, path) }
 
-    override suspend fun copyTo(path: String, dest: File) {
+    override suspend fun copyTo(path: String, dest: File) = copyTo(path, dest, null)
+
+    /**
+     * 03.12.2026 (владелица: «копирование с облака кошмар»): rclone пишет скачиваемое в «имя.случайное.partial» и переименовывает по окончании, поэтому прежний
+     * способ хода (рост файла назначения) ничего не видел: полоска стояла на «Подсчёт… скорость…» всё время, а «Отмена» ждала конца файла (движок
+     * продолжал качать). Теперь ход считается по занятому месту у файла «.partial» (st_blocks: у rclone он пишется кусками в несколько потоков, длина файла
+     * неверна), а «Отмена» сразу останавливает движок и убирает недокачанное.
+     */
+    override suspend fun copyTo(path: String, dest: File, j: OpProgress?) {
         dest.parentFile?.mkdirs()
-        val r = Rclone.run(ctx, listOf("copyto", spec(path), dest.absolutePath) + Rclone.common, 60 * 60_000L)
-        if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+        val args = listOf("copyto", spec(path), dest.absolutePath) + Rclone.common
+        if (j == null) {
+            val r = Rclone.run(ctx, args, 60 * 60_000L)
+            if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+            return
+        }
+        if (j.cancelled) throw LocalOps.Cancelled()
+        var counted = 0L
+        kotlinx.coroutines.coroutineScope {
+            val run = async(Dispatchers.IO) { Rclone.run(ctx, args, 60 * 60_000L) }
+            val watch = launch(Dispatchers.IO) {
+                while (true) {
+                    delay(400)
+                    val n = partialBytes(dest)
+                    if (n > counted) { j.bytes(n - counted); counted = n }
+                    if (j.cancelled) { run.cancel(); break }
+                }
+            }
+            try {
+                val r = try { run.await() } catch (e: kotlinx.coroutines.CancellationException) { if (j.cancelled) null else throw e }
+                if (r != null && !r.ok) throw java.io.IOException(Rclone.reason(r))
+            } finally { watch.cancel() }
+        }
+        if (j.cancelled) { dropPartial(dest); throw LocalOps.Cancelled() }
+        val fin = dest.length()
+        if (fin > counted) j.bytes(fin - counted)
     }
+
+    private fun isPartialOf(dest: File, f: File) = f.name.startsWith(dest.name + ".") && f.name.endsWith(".partial")
+
+    /** Сколько байт уже записано в недокачанный файл rclone (занятое место, не длина файла). */
+    private fun partialBytes(dest: File): Long {
+        var t = 0L
+        dest.parentFile?.listFiles()?.forEach { f -> if (isPartialOf(dest, f)) t += runCatching { android.system.Os.stat(f.path).st_blocks * 512L }.getOrElse { f.length() } }
+        return t
+    }
+
+    private fun dropPartial(dest: File) { dest.parentFile?.listFiles()?.forEach { f -> if (isPartialOf(dest, f)) runCatching { f.delete() } } }
 
     override val rangeRead get() = true
     /** 10.1: `cat` с позиции (--offset): облако отдаёт нужный кусок, на диск ничего не пишется. Закрытие потока убивает процесс. */
