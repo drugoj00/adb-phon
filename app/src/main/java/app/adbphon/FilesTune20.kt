@@ -43,8 +43,8 @@ fun FilesCompactTreeSetting() {
     SettingSwitch(UiPrefs.compactTree, { UiPrefs.setCompactTree(ctx, it) }, stringResource(R.string.set_compact_tree), stringResource(R.string.set_compact_tree_hint))
 }
 
-/** Палитра для своего цвета стрелок: нейтральные и цвета папок. */
-val ARROW_PALETTE: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFB0BEC5), Color(0xFF212121)) + FOLDER_COLORS.map { it.second }
+/** Палитра для своего цвета: белый, серо-голубой, настоящий чёрный (000000, код 111, 4PDA wad72: 212121 дважды) и цвета папок. */
+val ARROW_PALETTE: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFB0BEC5), Color(0xFF000000)) + FOLDER_COLORS.map { it.second }
 
 @Composable
 fun FilesArrowColorSetting() {
