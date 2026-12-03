@@ -70,4 +70,11 @@
     <string name="font_no_picker">This device has no file picker. In Files: long press the font file.</string>
     <string name="font_use">Use as list font</string>
     <string name="menu_forget_dev">Forget</string>
+    <string name="mark_size_title">Selection mark</string>
+    <string name="mark_big">Normal</string>
+    <string name="mark_small">Small</string>
+    <string name="mark_none">None</string>
+    <string name="sel_bg_title">Background of selected files</string>
+    <string name="sel_text_title">Text of selected files</string>
+    <string name="sel_text_normal">Usual</string>
 </resources>
