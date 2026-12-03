@@ -18,7 +18,7 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 29.0.** [ADB-phon-29.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `81834c748e203faeef033ecf708729bae6eea9cdb99bec6674701afd5b10c922`
+SHA-256: `e00964e5f400ff0db6d1a67bdf7f1cc90a858071a9659fc349a2bace50ac9a29`
 
 ## What's new in 29.0
 
@@ -28,7 +28,8 @@ Font size in pt: buttons “-”, “+” and “Default”, step 1 pt
 File selection: “Selection mark” (normal, small, none), your own colors for the background and text of selected files
 
 **Fixed:**  
-In the install window some apps showed a path or a class name instead of the name
+In the install window some apps showed a path or a class name instead of the name  
+In the “Custom color” window the dark color 212121 was shown twice: the third square is now true black
 
 ## What was new in 28.0
 
