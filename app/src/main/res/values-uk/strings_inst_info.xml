@@ -19,6 +19,7 @@
     <string name="ii_ph_prepare">Підготовка файлу…</string>
     <string name="ii_ph_upload">Передавання файлу…</string>
     <string name="ii_ph_install">Встановлення…</string>
+    <string name="ii_ph_install_hint">Android перевіряє й оптимізує застосунок, це може тривати до хвилини. Шкала рухається повільно навмисно.</string>
     <string name="ii_ph_obb">Копіювання даних гри (OBB)…</string>
     <string name="ii_mb">%1$s з %2$s</string>
     <string name="ii_failed_list">Не встановлено:</string>

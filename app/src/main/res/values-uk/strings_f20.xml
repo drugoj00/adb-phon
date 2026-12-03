@@ -70,4 +70,11 @@
     <string name="font_no_picker">На цьому пристрої немає вікна вибору файлу. У «Файлах»: довге натискання по файлу шрифту.</string>
     <string name="font_use">Зробити шрифтом списків</string>
     <string name="menu_forget_dev">Забути</string>
+    <string name="mark_size_title">Позначка вибору</string>
+    <string name="mark_big">Звичайна</string>
+    <string name="mark_small">Мала</string>
+    <string name="mark_none">Без позначки</string>
+    <string name="sel_bg_title">Тло вибраних файлів</string>
+    <string name="sel_text_title">Текст вибраних файлів</string>
+    <string name="sel_text_normal">Звичайний</string>
 </resources>
