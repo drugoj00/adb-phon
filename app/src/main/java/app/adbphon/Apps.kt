@@ -185,6 +185,10 @@ object AppActions {
             return true to Fm.str(R.string.ap_done)
         }
         Adb.shell("rm -rf /sdcard/Android/data/$pkg/cache/* /sdcard/Android/data/$pkg/code_cache/* 2>&1", 30_000, fast = true)
+        // 04.12.2026: `pm clear --cache-only` на Android 14 и старше не знает ключ и стирает ВСЕ данные приложения (проверено на Android 10 и 11, команда пишет «Success»);
+        // системная команда только на Android 15 и новее (SDK целевого устройства), ниже остаётся внешний кэш выше
+        val sdk = Adb.shell("getprop ro.build.version.sdk", 5_000, fast = true).trim().toIntOrNull() ?: 0
+        if (sdk < 35) return true to Fm.str(R.string.ap_cache_part)
         // на части прошивок `pm clear --cache-only` зависает: ограничиваем 8 секундами
         val o = Adb.shell("timeout 8 pm clear --cache-only $pkg 2>&1", 20_000, fast = true)
         return if (o.contains("Success")) true to Fm.str(R.string.ap_done) else true to Fm.str(R.string.ap_cache_part)
