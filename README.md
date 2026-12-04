@@ -18,12 +18,13 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 30.0.** [ADB-phon-30.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `0e8816bfda6a23684601d31ab7ec68087b52fac96c33fc8e48d71d63599b9bf8`
+SHA-256: `d99e5109b7dae51d2f7d530b81a9daf8da875d87ad1a80cfbef24075e6f57c8d`
 
 ## What's new in 30.0
 
 **Fixed:**  
-A mark on a folder or file no longer comes back after you exit the program and open it again
+A mark on a folder or file no longer comes back after you exit the program and open it again  
+Clearing the cache without root on Android 14 and older erased all app data, now only the cache is cleared
 
 ## What was new in 29.0
 
