@@ -16,11 +16,16 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 29.0.** [ADB-phon-29.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 30.0.** [ADB-phon-30.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `e00964e5f400ff0db6d1a67bdf7f1cc90a858071a9659fc349a2bace50ac9a29`
+SHA-256: `0e8816bfda6a23684601d31ab7ec68087b52fac96c33fc8e48d71d63599b9bf8`
 
-## What's new in 29.0
+## What's new in 30.0
+
+**Fixed:**  
+A mark on a folder or file no longer comes back after you exit the program and open it again
+
+## What was new in 29.0
 
 Progress and cancel for copying from the cloud: bytes, speed and time left are shown  
 After 90% the install bar slowly crawls to 99%, with a hint under it that Android is checking and optimizing the app  
@@ -30,15 +35,6 @@ File selection: “Selection mark” (normal, small, none), your own colors for 
 **Fixed:**  
 In the install window some apps showed a path or a class name instead of the name  
 In the “Custom color” window the dark color 212121 was shown twice: the third square is now true black
-
-## What was new in 28.0
-
-Lists in Files and Sources scroll much more smoothly, especially on weak TV boxes  
-Moving the selection with the remote across rows is lighter  
-Small folders open and close with a smooth animation  
-The dot to the left of the rows is removed, Properties stay in the row menu  
-A settings backup is saved to Downloads and to the app folder at once, and restoring shows a list of backups  
-Your own list font: files up to 32 MB (was 3 MB), a large font is loaded in the background
 
 ## What was new in 27.0
 
@@ -118,7 +114,7 @@ Your own list font: files up to 32 MB (was 3 MB), a large font is loaded in the 
 
 ## Quick start
 
-1. Download ADB-phon-29.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-30.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
