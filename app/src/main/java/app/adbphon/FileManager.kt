@@ -553,7 +553,7 @@ object Fm {
                 p.path = Startup.internalRoot(); load(p, remember = false)
                 p.parked = pk
                 connectNet(p, c, pk.path.takeIf { it.isNotBlank() && pk.view != "top" }, parked = pk, restore = foc?.takeIf { it.key == sv }, delayMs = 1500L + 2500L * p.id)
-            } else load(p, remember = false, pick = foc?.takeIf { it.key == p.src && it.path == p.path && it.name.isNotEmpty() }?.name)
+            } else load(p, remember = false, pick = foc?.takeIf { it.key == p.src && it.path == p.path && it.name.isNotEmpty() }?.name, mark = false)   // 30.0: при запуске запомненная строка только показывается, отметка на неё не ставится (снятая отметка возвращалась после выхода)
             prefs().getString("root_sel_p${p.id}", null)?.let { p.rootSel = it }
         }
         refreshVols()
@@ -746,7 +746,7 @@ object Fm {
             // начальная папка: запомненная при запуске, иначе путь из записи подключения (для SMB: общий ресурс или папка в нём)
             val own = c.path.trim().trim('/').takeIf { it.isNotEmpty() }?.let { if (c.kind == "smb") "smb://" + c.host.trim().trim('/') + "/" + it + "/" else if (c.kind == "cloud") null else "/" + it }
             val sp = if (!startPath.isNullOrBlank()) startPath else if (rf != null) rf.path.takeIf { rf.view != "top" && it.isNotBlank() } else own
-            if (sp != null && sp.isNotBlank()) load(p, sp, remember = false, pick = rf?.takeIf { it.path == sp }?.name?.takeIf { it.isNotEmpty() })
+            if (sp != null && sp.isNotBlank()) load(p, sp, remember = false, pick = rf?.takeIf { it.path == sp }?.name?.takeIf { it.isNotEmpty() }, mark = false)
         }
     }
 
