@@ -1900,4 +1900,6 @@ Icon sources: Google Drive and Yandex Disk, Wikimedia Commons (Google Drive icon
     <string name="panel_custom">Custom color</string>
     <string name="panel_bright">Brightness</string>
     <string name="fm_twin_done">The other panel shows the same folder</string>
+    <string name="sys_color">System accent color</string>
+    <string name="fc_system">System</string>
 </resources>
