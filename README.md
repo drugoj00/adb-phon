@@ -16,26 +16,19 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 30.0.** [ADB-phon-30.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 31.0.** [ADB-phon-31.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `d99e5109b7dae51d2f7d530b81a9daf8da875d87ad1a80cfbef24075e6f57c8d`
+SHA-256: `bff0f7faa6c3887ce6bb58f28ed084fac94a64088354d6f94f2c2613caf7b1b9`
 
-## What's new in 30.0
+## What's new in 31.0
+
+On Android 12 and newer, everywhere you pick your own color (folders, panels, bars, marks, the terminal window) there is a “System color” option: the color comes from the phone wallpaper and changes with it
+
+## What was new in 30.0
 
 **Fixed:**  
 A mark on a folder or file no longer comes back after you exit the program and open it again  
 Clearing the cache without root on Android 14 and older erased all app data, now only the cache is cleared
-
-## What was new in 29.0
-
-Progress and cancel for copying from the cloud: bytes, speed and time left are shown  
-After 90% the install bar slowly crawls to 99%, with a hint under it that Android is checking and optimizing the app  
-Font size in pt: buttons “-”, “+” and “Default”, step 1 pt  
-File selection: “Selection mark” (normal, small, none), your own colors for the background and text of selected files
-
-**Fixed:**  
-In the install window some apps showed a path or a class name instead of the name  
-In the “Custom color” window the dark color 212121 was shown twice: the third square is now true black
 
 ## What was new in 27.0
 
@@ -115,7 +108,7 @@ In the “Custom color” window the dark color 212121 was shown twice: the thir
 
 ## Quick start
 
-1. Download ADB-phon-30.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-31.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
