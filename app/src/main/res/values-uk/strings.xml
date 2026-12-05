@@ -1886,4 +1886,6 @@
     <string name="panel_custom">Свій колір</string>
     <string name="panel_bright">Яскравість</string>
     <string name="fm_twin_done">У другій панелі відкрита та сама тека</string>
+    <string name="sys_color">Колір системи</string>
+    <string name="fc_system">Системний</string>
 </resources>
