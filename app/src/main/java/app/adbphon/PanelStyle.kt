@@ -39,6 +39,8 @@ object PanelStyle {
     const val LIKE_BUTTONS = 1
     const val BLACK = 2
     const val CUSTOM = 3
+    /** 31.0: цвет акцента системы (Android 12 и новее). */
+    const val SYSTEM = 4
     var bottom by mutableIntStateOf(NOW)
     var side by mutableIntStateOf(NOW)
     var bottomHue by mutableFloatStateOf(200f)
@@ -52,8 +54,9 @@ object PanelStyle {
         if (loaded) return
         loaded = true
         val p = sp(ctx)
-        bottom = p.getInt("panel_bottom", NOW).coerceIn(0, 3).let { if (it == BLACK) CUSTOM else it }
-        side = p.getInt("panel_side", NOW).coerceIn(0, 3).let { if (it == BLACK) CUSTOM else it }
+        SystemAccent.init(ctx)
+        bottom = p.getInt("panel_bottom", NOW).coerceIn(0, 4).let { if (it == BLACK) CUSTOM else if (it == SYSTEM && !SystemAccent.available) NOW else it }
+        side = p.getInt("panel_side", NOW).coerceIn(0, 4).let { if (it == BLACK) CUSTOM else if (it == SYSTEM && !SystemAccent.available) NOW else it }
         bottomHue = p.getFloat("panel_bottom_hue", 200f).coerceIn(0f, 360f)
         sideHue = p.getFloat("panel_side_hue", 200f).coerceIn(0f, 360f)
         bottomVal = p.getFloat("panel_bottom_val", 0.30f).coerceIn(0f, 0.97f)
@@ -66,7 +69,7 @@ object PanelStyle {
     fun custom(slot: Int): Color = Color.hsv(hue(slot), 0.5f, bright(slot))
 
     fun setMode(ctx: Context, slot: Int, v: Int) {
-        val m = v.coerceIn(0, 3)
+        val m = v.coerceIn(0, 4)
         if (slot == 0) bottom = m else side = m
         sp(ctx).edit().putInt(if (slot == 0) "panel_bottom" else "panel_side", m).apply()
     }
@@ -85,6 +88,7 @@ object PanelStyle {
         LIKE_BUTTONS -> MaterialTheme.colorScheme.primary.copy(alpha = .10f).compositeOver(MaterialTheme.colorScheme.background)
         BLACK -> Color.Black
         CUSTOM -> custom(slot)
+        SYSTEM -> SystemAccent.main
         else -> normal
     }
 
@@ -92,8 +96,8 @@ object PanelStyle {
     @Composable
     fun Themed(slot: Int, content: @Composable () -> Unit) {
         val m = mode(slot)
-        if (m != BLACK && m != CUSTOM) { content(); return }
-        val base = if (m == BLACK) Color.Black else custom(slot)
+        if (m != BLACK && m != CUSTOM && m != SYSTEM) { content(); return }
+        val base = if (m == BLACK) Color.Black else if (m == SYSTEM) SystemAccent.main else custom(slot)
         val on = if (base.luminance() > 0.18f) Color(0xFF111111) else Color.White
         MaterialTheme(
             colorScheme = MaterialTheme.colorScheme.copy(
@@ -170,7 +174,7 @@ private fun PanelSlotSetting(slot: Int, title: String) {
         EqChoice(stringResource(R.string.panel_now), m == PanelStyle.NOW) { PanelStyle.setMode(ctx, slot, PanelStyle.NOW) },
         EqChoice(stringResource(R.string.panel_btn), m == PanelStyle.LIKE_BUTTONS) { PanelStyle.setMode(ctx, slot, PanelStyle.LIKE_BUTTONS) },
         EqChoice(stringResource(R.string.panel_custom), m == PanelStyle.CUSTOM) { PanelStyle.setMode(ctx, slot, PanelStyle.CUSTOM) },
-    ), perRow = 2)
+    ) + (if (SystemAccent.available) listOf(EqChoice(stringResource(R.string.sys_color), m == PanelStyle.SYSTEM) { PanelStyle.setMode(ctx, slot, PanelStyle.SYSTEM) }) else emptyList()), perRow = 2)
     if (m == PanelStyle.CUSTOM) {
         HueBarNum(PanelStyle.hue(slot), true, { PanelStyle.setHue(slot, it); PanelStyle.saveHue(ctx, slot) }, { PanelStyle.saveHue(ctx, slot) }, title)
         Text(stringResource(R.string.panel_bright), Modifier.padding(top = 2.dp), fontSize = 13.sp)

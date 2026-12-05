@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +46,7 @@ fun FilesCompactTreeSetting() {
 }
 
 /** Палитра для своего цвета: белый, серо-голубой, настоящий чёрный (000000, код 111, 4PDA wad72: 212121 дважды) и цвета папок. */
-val ARROW_PALETTE: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFB0BEC5), Color(0xFF000000)) + FOLDER_COLORS.map { it.second }
+val ARROW_PALETTE: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFB0BEC5), Color(0xFF000000)) + FOLDER_COLORS.take(12).map { it.second }
 
 @Composable
 fun FilesArrowColorSetting() {
@@ -57,16 +59,26 @@ fun FilesArrowColorSetting() {
         EqChoice(stringResource(R.string.arrow_blue), UiPrefs.arrowMode == 2) { UiPrefs.setArrowMode(ctx, 2) },
         EqChoice(stringResource(R.string.arrow_custom), UiPrefs.arrowMode == 3) { dlg = true },
     ), perRow = 2)
-    if (dlg) PaletteDialog(stringResource(R.string.arrow_custom_title), UiPrefs.arrowCustom.takeIf { UiPrefs.arrowMode == 3 }, { UiPrefs.setArrowCustom(ctx, it) }) { dlg = false }
+    if (dlg) PaletteDialog(stringResource(R.string.arrow_custom_title), UiPrefs.arrowCustom.takeIf { UiPrefs.arrowMode == 3 }, { UiPrefs.setArrowCustom(ctx, it) }, { dlg = false },
+        sysSelected = UiPrefs.arrowMode == 3 && UiPrefs.arrowSys, onSystem = { UiPrefs.setArrowSystem(ctx) })
 }
 
 @Composable
-private fun PaletteDialog(title: String, current: Int?, onPick: (Int) -> Unit, onClose: () -> Unit) {
+private fun PaletteDialog(title: String, current: Int?, onPick: (Int) -> Unit, onClose: () -> Unit, sysSelected: Boolean = false, onSystem: (() -> Unit)? = null) {
     LAlertDialog(
         onDismissRequest = onClose,
         title = { Text(title, fontSize = 16.sp) },
         text = {
             Column(Modifier.barScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 31.0: цвет акцента системы (Android 12 и новее)
+                if (SystemAccent.available && onSystem != null) {
+                    val sc = SystemAccent.main
+                    Box(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).background(sc)
+                        .border(if (sysSelected) 3.dp else 1.dp, if (sysSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                        .clickable { onSystem(); onClose() }, contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.sys_color), color = if (sc.luminance() > 0.5f) Color.Black else Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                    }
+                }
                 ARROW_PALETTE.chunked(5).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         row.forEach { c ->
@@ -113,8 +125,10 @@ fun FilesCheckColorSetting() {
         EqChoice(stringResource(R.string.sel_text_normal), UiPrefs.selTextMode == 0) { UiPrefs.setSelTextTheme(ctx) },
         EqChoice(stringResource(R.string.arrow_custom), UiPrefs.selTextMode == 1) { dlgTx = true },
     ), perRow = 2)
-    if (dlgBg) PaletteDialog(stringResource(R.string.sel_bg_title), UiPrefs.selBg.takeIf { UiPrefs.selBgMode == 1 }, { UiPrefs.setSelBg(ctx, it) }) { dlgBg = false }
-    if (dlgTx) PaletteDialog(stringResource(R.string.sel_text_title), UiPrefs.selText.takeIf { UiPrefs.selTextMode == 1 }, { UiPrefs.setSelText(ctx, it) }) { dlgTx = false }
+    if (dlgBg) PaletteDialog(stringResource(R.string.sel_bg_title), UiPrefs.selBg.takeIf { UiPrefs.selBgMode == 1 }, { UiPrefs.setSelBg(ctx, it) }, { dlgBg = false },
+        sysSelected = UiPrefs.selBgMode == 1 && UiPrefs.selBgSys, onSystem = { UiPrefs.setSelBgSystem(ctx) })
+    if (dlgTx) PaletteDialog(stringResource(R.string.sel_text_title), UiPrefs.selText.takeIf { UiPrefs.selTextMode == 1 }, { UiPrefs.setSelText(ctx, it) }, { dlgTx = false },
+        sysSelected = UiPrefs.selTextMode == 1 && UiPrefs.selTextSys, onSystem = { UiPrefs.setSelTextSystem(ctx) })
     // 27.11.2026 (4PDA wad72, пост 146236023): образец без подписей принимали за кнопки, поэтому у каждого квадратика своя подпись
     Text(stringResource(R.string.check_ex_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,7 +137,8 @@ fun FilesCheckColorSetting() {
         CheckSample(R.string.check_ex_partial) { SelBox(false, partial = true) }
         CheckSample(R.string.check_ex_off) { SelBox(false) }
     }
-    if (dlg) PaletteDialog(stringResource(R.string.set_check_color), UiPrefs.checkCustom.takeIf { UiPrefs.checkMode == 1 }, { UiPrefs.setCheckCustom(ctx, it) }) { dlg = false }
+    if (dlg) PaletteDialog(stringResource(R.string.set_check_color), UiPrefs.checkCustom.takeIf { UiPrefs.checkMode == 1 }, { UiPrefs.setCheckCustom(ctx, it) }, { dlg = false },
+        sysSelected = UiPrefs.checkMode == 1 && UiPrefs.checkSys, onSystem = { UiPrefs.setCheckSystem(ctx) })
 }
 
 /** Строка образца: квадратик и что он значит. Не нажимается. */

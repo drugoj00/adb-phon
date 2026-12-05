@@ -1104,7 +1104,14 @@ fun BarContrastSetting() {
     FmSpaceBar(0.85f, Modifier.fillMaxWidth().padding(top = 4.dp))
     // «Цвет полосок» (как «Основной цвет»): заголовок со стрелкой пояснения слева, «Как у темы» справа в той же строке, ниже одна полоса спектра; цвет показывает бегунок
     val barThemeFr = remember { androidx.compose.ui.focus.FocusRequester() }
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // 31.0: с кнопкой «Цвет системы» в одной строке заголовок сжимался до буквы в ширину: теперь заголовок на своей строке, кнопки под ним справа
+    if (SystemAccent.available) {
+        HintTitle(stringResource(R.string.bar_color), stringResource(R.string.bar_color_hint), Modifier.fillMaxWidth().padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+            TextButton({ BarStyle.setColor(ctx, BarStyle.SYSTEM) }, enabled = BarStyle.colorIdx != BarStyle.SYSTEM) { Text(stringResource(R.string.sys_color)) }
+            TextButton({ BarStyle.setColor(ctx, BarStyle.THEME) }, Modifier.focusRequester(barThemeFr), enabled = BarStyle.colorIdx != BarStyle.THEME) { Text(stringResource(R.string.bar_color_theme)) }
+        }
+    } else Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         HintTitle(stringResource(R.string.bar_color), stringResource(R.string.bar_color_hint), Modifier.weight(1f))
         TextButton({ BarStyle.setColor(ctx, BarStyle.THEME) }, Modifier.focusRequester(barThemeFr), enabled = BarStyle.colorIdx != BarStyle.THEME) { Text(stringResource(R.string.bar_color_theme)) }
     }

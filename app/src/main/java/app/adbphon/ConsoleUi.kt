@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -292,17 +294,28 @@ fun TermSettings() {
     val ctx = LocalContext.current
     var bg by remember { mutableStateOf(Term.bg(ctx)) }
     var fg by remember { mutableStateOf(Term.fg(ctx)) }
+    var bgSys by remember { mutableStateOf(Term.bgSystem(ctx)) }
+    var fgSys by remember { mutableStateOf(Term.fgSystem(ctx)) }
     var fs by remember { mutableStateOf(Term.fontSp(ctx).toFloat()) }
     val bgs = listOf(0xFF1B3F72, 0xFF0B2545, 0xFF10151A, 0xFF000000, 0xFF14532D, 0xFF3B0764, 0xFF475569, 0xFFF8FAFC)
     val fgs = listOf(0xFFFFFFFF, 0xFFEAF2FF, 0xFFFDE68A, 0xFF86EFAC, 0xFF67E8F9, 0xFFFDBA74, 0xFFCBD5E1, 0xFF0F172A)
     @Composable
-    fun swatches(list: List<Long>, cur: Int, set: (Int) -> Unit) {
+    fun swatches(list: List<Long>, cur: Int, sysSel: Boolean, onSys: () -> Unit, set: (Int) -> Unit) {
         // 9.0: кружки цветов в одну строку (своего цвета HEX больше нет)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            // 31.0: первый кружок со значком палитры: цвет акцента телефона (Android 12 и новее)
+            if (SystemAccent.available) {
+                val sc = SystemAccent.main
+                Box(Modifier.size(30.dp).clip(CircleShape).background(sc)
+                    .border(if (sysSel) 3.dp else 1.dp, if (sysSel) MaterialTheme.colorScheme.onSurface else Color.Gray, CircleShape)
+                    .clickable { onSys() }, contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Palette, stringResource(R.string.sys_color), Modifier.size(18.dp), tint = if (sc.luminance() > 0.5f) Color.Black else Color.White)
+                }
+            }
             for (c in list) {
                 val ci = c.toInt()
                 Box(Modifier.size(30.dp).clip(CircleShape).background(Color(ci))
-                    .border(if (cur == ci) 3.dp else 1.dp, if (cur == ci) MaterialTheme.colorScheme.onSurface else Color.Gray, CircleShape)
+                    .border(if (cur == ci && !sysSel) 3.dp else 1.dp, if (cur == ci && !sysSel) MaterialTheme.colorScheme.onSurface else Color.Gray, CircleShape)
                     .clickable { set(ci) })
             }
         }
@@ -316,8 +329,8 @@ fun TermSettings() {
     // 10.0 (num): число справа от ползунка, нажатие открывает ввод своего значения
     NumberSlider(fs, { fs = it }, NumberSliderRules.TERM_FONT, stringResource(R.string.tc_set_size), steps = 14, onValueChangeFinished = { Term.setFontSp(ctx, kotlin.math.round(fs).toInt()) })
     Text(stringResource(R.string.tc_set_bg), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-    swatches(bgs, bg) { bg = it; Term.setBg(ctx, it) }
+    swatches(bgs, bg, bgSys, { bgSys = true; bg = SystemAccent.argb(ctx); Term.setBgSystem(ctx) }) { bgSys = false; bg = it; Term.setBg(ctx, it) }
     Text(stringResource(R.string.tc_set_fg), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-    swatches(fgs, fg) { fg = it; Term.setFg(ctx, it) }
-    OutlinedButton(onClick = { bg = Term.BG_DEFAULT; fg = Term.FG_DEFAULT; fs = 13f; Term.setBg(ctx, bg); Term.setFg(ctx, fg); Term.setFontSp(ctx, 13) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.tc_set_reset)) }
+    swatches(fgs, fg, fgSys, { fgSys = true; fg = SystemAccent.argb(ctx); Term.setFgSystem(ctx) }) { fgSys = false; fg = it; Term.setFg(ctx, it) }
+    OutlinedButton(onClick = { bgSys = false; fgSys = false; bg = Term.BG_DEFAULT; fg = Term.FG_DEFAULT; fs = 13f; Term.setBg(ctx, bg); Term.setFg(ctx, fg); Term.setFontSp(ctx, 13) }, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.tc_set_reset)) }
 }

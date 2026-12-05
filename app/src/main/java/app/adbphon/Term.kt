@@ -264,10 +264,15 @@ object Term {
     const val BG_DEFAULT = 0xFF1B3F72.toInt()
     const val FG_DEFAULT = 0xFFFFFFFF.toInt()
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("adbphon", Context.MODE_PRIVATE)
-    fun bg(ctx: Context): Int = p(ctx).getInt("term_bg", BG_DEFAULT)
-    fun fg(ctx: Context): Int = p(ctx).getInt("term_fg", FG_DEFAULT)
+    fun bg(ctx: Context): Int = if (bgSystem(ctx)) SystemAccent.argb(ctx) else p(ctx).getInt("term_bg", BG_DEFAULT)
+    fun fg(ctx: Context): Int = if (fgSystem(ctx)) SystemAccent.argb(ctx) else p(ctx).getInt("term_fg", FG_DEFAULT)
+    /** 31.0: выбран «цвет системы» (акцент телефона, Android 12 и новее): значение берётся заново при каждом показе. */
+    fun bgSystem(ctx: Context): Boolean = SystemAccent.available && p(ctx).getBoolean("term_bg_sys", false)
+    fun fgSystem(ctx: Context): Boolean = SystemAccent.available && p(ctx).getBoolean("term_fg_sys", false)
     fun fontSp(ctx: Context): Int = p(ctx).getInt("term_fs", 13)
-    fun setBg(ctx: Context, v: Int) { p(ctx).edit().putInt("term_bg", v).apply() }
-    fun setFg(ctx: Context, v: Int) { p(ctx).edit().putInt("term_fg", v).apply() }
+    fun setBg(ctx: Context, v: Int) { p(ctx).edit().putInt("term_bg", v).putBoolean("term_bg_sys", false).apply() }
+    fun setFg(ctx: Context, v: Int) { p(ctx).edit().putInt("term_fg", v).putBoolean("term_fg_sys", false).apply() }
+    fun setBgSystem(ctx: Context) { p(ctx).edit().putBoolean("term_bg_sys", true).apply() }
+    fun setFgSystem(ctx: Context) { p(ctx).edit().putBoolean("term_fg_sys", true).apply() }
     fun setFontSp(ctx: Context, v: Int) { p(ctx).edit().putInt("term_fs", v).apply() }
 }

@@ -83,6 +83,11 @@ object UiPrefs {
     var apkIcons by mutableStateOf(true)
     /** 20.11.2026: цвет стрелок раскрытия у папок: 0 авто (в цвет текста), 1 акцент темы, 2 синий (как раньше), 3 свой цвет [arrowCustom]. */
     var arrowMode by mutableStateOf(0)
+    /** 31.0: выбранный свой цвет это «цвет системы» (акцент телефона): при запуске берётся заново. */
+    var arrowSys by mutableStateOf(false)
+    var checkSys by mutableStateOf(false)
+    var selBgSys by mutableStateOf(false)
+    var selTextSys by mutableStateOf(false)
     /** 26.11.2026 (слово владелицы): цвет закрашенного квадратика отметки: 0 как в теме, 1 свой. */
     var checkMode by mutableStateOf(0)
     var checkCustom by mutableStateOf(0xFF43A047.toInt())
@@ -100,9 +105,11 @@ object UiPrefs {
     fun selBgColor(prim: Int, a: Float): Int = if (selBgMode == 1) (selBg and 0x00FFFFFF) or ((0.55f * 255).toInt() shl 24) else (prim and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
     fun setMarkSize(ctx: Context, v: Int) { markSize = v.coerceIn(0, 2); sp(ctx).edit().putInt("mark_size", markSize).apply() }
     fun setSelBgTheme(ctx: Context) { selBgMode = 0; sp(ctx).edit().putInt("sel_bg_mode", 0).apply() }
-    fun setSelBg(ctx: Context, c: Int) { selBg = c; selBgMode = 1; sp(ctx).edit().putInt("sel_bg", c).putInt("sel_bg_mode", 1).apply() }
+    fun setSelBg(ctx: Context, c: Int) { selBg = c; selBgMode = 1; selBgSys = false; sp(ctx).edit().putInt("sel_bg", c).putInt("sel_bg_mode", 1).putBoolean("sel_bg_sys", false).apply() }
+    fun setSelBgSystem(ctx: Context) { val c = SystemAccent.argb(ctx); selBg = c; selBgMode = 1; selBgSys = true; sp(ctx).edit().putInt("sel_bg", c).putInt("sel_bg_mode", 1).putBoolean("sel_bg_sys", true).apply() }
     fun setSelTextTheme(ctx: Context) { selTextMode = 0; sp(ctx).edit().putInt("sel_text_mode", 0).apply() }
-    fun setSelText(ctx: Context, c: Int) { selText = c; selTextMode = 1; sp(ctx).edit().putInt("sel_text", c).putInt("sel_text_mode", 1).apply() }
+    fun setSelText(ctx: Context, c: Int) { selText = c; selTextMode = 1; selTextSys = false; sp(ctx).edit().putInt("sel_text", c).putInt("sel_text_mode", 1).putBoolean("sel_text_sys", false).apply() }
+    fun setSelTextSystem(ctx: Context) { val c = SystemAccent.argb(ctx); selText = c; selTextMode = 1; selTextSys = true; sp(ctx).edit().putInt("sel_text", c).putInt("sel_text_mode", 1).putBoolean("sel_text_sys", true).apply() }
     var arrowCustom by mutableStateOf(0xFF1E88E5.toInt())
     /** 20.11.2026: компактные отступы дерева (точка слева, шаг уровня, стрелка): строки шире, место освобождается; по умолчанию включено. */
     var compactTree by mutableStateOf(true)
@@ -122,6 +129,7 @@ object UiPrefs {
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("fm", Context.MODE_PRIVATE)
 
     fun init(ctx: Context) {
+        SystemAccent.init(ctx)
         val p = sp(ctx)
         // 27.11.2026 (wad72, 4PDA p=146226768): выключенный узкий шрифт после перезапуска включался снова: выбор не читался
         narrow = p.getBoolean("narrow_font", true)
@@ -130,13 +138,21 @@ object UiPrefs {
         apkIcons = p.getBoolean("apk_icons", true)
         arrowMode = p.getInt("arrow_mode", 0).coerceIn(0, 3)
         arrowCustom = p.getInt("arrow_custom", 0xFF1E88E5.toInt())
+        arrowSys = SystemAccent.available && p.getBoolean("arrow_sys", false)
+        if (arrowSys) arrowCustom = SystemAccent.argb(ctx)
         checkMode = p.getInt("check_mode", 0).coerceIn(0, 1)
         checkCustom = p.getInt("check_custom", 0xFF43A047.toInt())
+        checkSys = SystemAccent.available && p.getBoolean("check_sys", false)
+        if (checkSys) checkCustom = SystemAccent.argb(ctx)
         markSize = p.getInt("mark_size", 1).coerceIn(0, 2)
         selBgMode = p.getInt("sel_bg_mode", 0).coerceIn(0, 1)
         selBg = p.getInt("sel_bg", 0xFFFFE082.toInt())
+        selBgSys = SystemAccent.available && p.getBoolean("sel_bg_sys", false)
+        if (selBgSys) selBg = SystemAccent.argb(ctx)
         selTextMode = p.getInt("sel_text_mode", 0).coerceIn(0, 1)
         selText = p.getInt("sel_text", 0xFF000000.toInt())
+        selTextSys = SystemAccent.available && p.getBoolean("sel_text_sys", false)
+        if (selTextSys) selText = SystemAccent.argb(ctx)
         compactTree = p.getBoolean("compact_tree", true)
         sideScroll = p.getBoolean("side_scroll", false)
         sideScale = p.getInt("side_scale", 0).coerceIn(0, 2)
@@ -162,9 +178,11 @@ object UiPrefs {
     fun setThumbs(ctx: Context, v: Boolean) { thumbs = v; sp(ctx).edit().putBoolean("thumbs", v).apply() }
     fun setApkIcons(ctx: Context, v: Boolean) { apkIcons = v; sp(ctx).edit().putBoolean("apk_icons", v).apply() }
     fun setArrowMode(ctx: Context, m: Int) { arrowMode = m; sp(ctx).edit().putInt("arrow_mode", m).apply() }
-    fun setArrowCustom(ctx: Context, c: Int) { arrowCustom = c; arrowMode = 3; sp(ctx).edit().putInt("arrow_custom", c).putInt("arrow_mode", 3).apply() }
+    fun setArrowCustom(ctx: Context, c: Int) { arrowCustom = c; arrowMode = 3; arrowSys = false; sp(ctx).edit().putInt("arrow_custom", c).putInt("arrow_mode", 3).putBoolean("arrow_sys", false).apply() }
+    fun setArrowSystem(ctx: Context) { val c = SystemAccent.argb(ctx); arrowCustom = c; arrowMode = 3; arrowSys = true; sp(ctx).edit().putInt("arrow_custom", c).putInt("arrow_mode", 3).putBoolean("arrow_sys", true).apply() }
     fun setCheckTheme(ctx: Context) { checkMode = 0; sp(ctx).edit().putInt("check_mode", 0).apply() }
-    fun setCheckCustom(ctx: Context, c: Int) { checkCustom = c; checkMode = 1; sp(ctx).edit().putInt("check_custom", c).putInt("check_mode", 1).apply() }
+    fun setCheckCustom(ctx: Context, c: Int) { checkCustom = c; checkMode = 1; checkSys = false; sp(ctx).edit().putInt("check_custom", c).putInt("check_mode", 1).putBoolean("check_sys", false).apply() }
+    fun setCheckSystem(ctx: Context) { val c = SystemAccent.argb(ctx); checkCustom = c; checkMode = 1; checkSys = true; sp(ctx).edit().putInt("check_custom", c).putInt("check_mode", 1).putBoolean("check_sys", true).apply() }
     fun setCompactTree(ctx: Context, v: Boolean) { compactTree = v; sp(ctx).edit().putBoolean("compact_tree", v).apply() }
     fun setSideScroll(ctx: Context, v: Boolean) { sideScroll = v; sp(ctx).edit().putBoolean("side_scroll", v).apply() }
     fun setSideScale(ctx: Context, v: Int) { sideScale = v; sp(ctx).edit().putInt("side_scale", v).apply() }
@@ -240,12 +258,17 @@ val CondFont: FontFamily = FontFamily(Typeface.create("sans-serif-condensed", Ty
 val CondFontBold: FontFamily = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
 
 /** Палитра папок: верх и низ градиента. Первая жёлтая (по умолчанию). */
-val FOLDER_COLORS = listOf(
+private val FOLDER_BASE = listOf(
     Color(0xFFFFD54F) to Color(0xFFF9A825), Color(0xFFFFB74D) to Color(0xFFEF6C00), Color(0xFFEF5350) to Color(0xFFC62828), Color(0xFFF48FB1) to Color(0xFFD81B60),
     Color(0xFFBA68C8) to Color(0xFF7B1FA2), Color(0xFF5C8DF0) to Color(0xFF1E4FC2), Color(0xFF4FC3F7) to Color(0xFF0288D1), Color(0xFF4DD0C8) to Color(0xFF00897B),
     Color(0xFF81C784) to Color(0xFF2E7D32), Color(0xFFB0BEC5) to Color(0xFF607D8B), Color(0xFFA1887F) to Color(0xFF5D4037), Color(0xFF616161) to Color(0xFF212121),
 )
-val FOLDER_COLOR_NAMES = listOf(R.string.fc_yellow, R.string.fc_orange, R.string.fc_red, R.string.fc_pink, R.string.fc_purple, R.string.fc_blue, R.string.fc_cyan, R.string.fc_teal, R.string.fc_green, R.string.fc_gray, R.string.fc_brown, R.string.fc_black)
+/** 31.0: на Android 12 и новее к 12 цветам добавляется тринадцатый, «Системный» (акцент телефона, значение берётся из [SystemAccent]). */
+val FOLDER_COLORS: List<Pair<Color, Color>> = object : AbstractList<Pair<Color, Color>>() {
+    override val size: Int get() = FOLDER_BASE.size + if (SystemAccent.available) 1 else 0
+    override fun get(index: Int): Pair<Color, Color> = if (index < FOLDER_BASE.size) FOLDER_BASE[index] else SystemAccent.folder
+}
+val FOLDER_COLOR_NAMES = listOf(R.string.fc_yellow, R.string.fc_orange, R.string.fc_red, R.string.fc_pink, R.string.fc_purple, R.string.fc_blue, R.string.fc_cyan, R.string.fc_teal, R.string.fc_green, R.string.fc_gray, R.string.fc_brown, R.string.fc_black, R.string.fc_system)
 
 /** Нарисованная папка: градиент, лёгкая тень, закладка; открытая показывает отогнутую переднюю стенку. */
 @Composable

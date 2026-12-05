@@ -37,6 +37,8 @@ object BarStyle {
     const val THEME = -1
     /** Свой оттенок (ползунок [hue]). */
     const val CUSTOM = 100
+    /** 31.0: цвет акцента системы (Android 12 и новее). */
+    const val SYSTEM = 101
     /** 0 (слабо) ... 100 (сильно). */
     var contrast by mutableIntStateOf(DEFAULT)
     /** [THEME], индекс цвета палитры или [CUSTOM]. */
@@ -50,7 +52,8 @@ object BarStyle {
         if (loaded) return
         loaded = true
         contrast = sp(ctx).getInt("bar_contrast", DEFAULT).coerceIn(0, 100)
-        colorIdx = sp(ctx).getInt("bar_color", THEME).let { if (it == CUSTOM) CUSTOM else THEME }
+        SystemAccent.init(ctx)
+        colorIdx = sp(ctx).getInt("bar_color", THEME).let { if (it == CUSTOM) CUSTOM else if (it == SYSTEM && SystemAccent.available) SYSTEM else THEME }
         hue = sp(ctx).getFloat("bar_hue", 200f).coerceIn(0f, 360f)
     }
 
@@ -70,6 +73,7 @@ object BarStyle {
         val dark = isDark()
         return when {
             colorIdx == CUSTOM -> Color.hsv(hue, 0.65f, if (dark) 0.95f else 0.62f)
+            colorIdx == SYSTEM -> SystemAccent.main
             else -> default
         }
     }
