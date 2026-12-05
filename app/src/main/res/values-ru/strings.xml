@@ -1886,4 +1886,6 @@
     <string name="panel_custom">Свой цвет</string>
     <string name="panel_bright">Яркость</string>
     <string name="fm_twin_done">Во второй панели открыта та же папка</string>
+    <string name="sys_color">Цвет системы</string>
+    <string name="fc_system">Системный</string>
 </resources>
