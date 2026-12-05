@@ -128,6 +128,17 @@ object UiPrefs {
     val instMode = mutableStateMapOf<String, String>()
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("fm", Context.MODE_PRIVATE)
 
+    /** 31.0 (исправление): «Цвет системы» у стрелок, отметок, фона и текста выделения берётся заново (смена обоев или палитры Android без перезапуска программы). */
+    fun refreshSystem(ctx: Context) {
+        SystemAccent.init(ctx)
+        if (!SystemAccent.available) return
+        val c = SystemAccent.argb(ctx)
+        if (arrowSys && arrowCustom != c) arrowCustom = c
+        if (checkSys && checkCustom != c) checkCustom = c
+        if (selBgSys && selBg != c) selBg = c
+        if (selTextSys && selText != c) selText = c
+    }
+
     fun init(ctx: Context) {
         SystemAccent.init(ctx)
         val p = sp(ctx)

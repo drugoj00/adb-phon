@@ -161,7 +161,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    override fun onResume() { super.onResume(); FolderCounts.active = true; CloudReturn.resumedAt = System.currentTimeMillis(); CloudOverlay.onAppResume(); CloudReturn.cancelNotice(this); PermFlow.onResume(this); Invites.start(this); CallListen.start(this); VpnSession.onStart(this); CloudModule.refreshMarks(this) }
+    override fun onResume() { super.onResume(); runCatching { UiPrefs.refreshSystem(this) }; FolderCounts.active = true; CloudReturn.resumedAt = System.currentTimeMillis(); CloudOverlay.onAppResume(); CloudReturn.cancelNotice(this); PermFlow.onResume(this); Invites.start(this); CallListen.start(this); VpnSession.onStart(this); CloudModule.refreshMarks(this) }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) { super.onConfigurationChanged(newConfig); runCatching { UiPrefs.refreshSystem(this) } }
     override fun onPause() { super.onPause(); Invites.stopUi(); CloudOverlay.onAppPause(this); FmRootCfg.flushState(this, false) }
     /** 7.6: простые окна «Файлов» не запоминаются при выходе из программы (поворот экрана их не закрывает). */
     override fun onStop() { super.onStop(); FmRootCfg.flushState(this, true); if (!isChangingConfigurations) { FolderCounts.active = false; Fm.closeSimpleDialogsOnLeave(); CollapseAll.bump() } }

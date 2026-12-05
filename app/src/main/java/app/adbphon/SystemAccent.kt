@@ -2,6 +2,9 @@ package app.adbphon
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -11,18 +14,25 @@ import androidx.compose.ui.graphics.Color
  */
 object SystemAccent {
     val available: Boolean get() = Build.VERSION.SDK_INT >= 31
-    private var c300 = 0xFF5C8DF0.toInt()
-    private var c500 = 0xFF1E4FC2.toInt()
-    private var c600 = 0xFF1E4FC2.toInt()
+    // 31.0 (исправление, 4PDA wad72, личное сообщение 05.12.2026): значения хранятся как состояние Compose и перечитываются при возврате в программу
+    // и при смене настроек системы: раньше они читались один раз при запуске, и после смены палитры Android или обоев фон выделения,
+    // стрелки и отметки оставались старыми, пока процесс не убит (а кнопки меняли цвет сразу)
+    private var c300 by mutableIntStateOf(0xFF5C8DF0.toInt())
+    private var c500 by mutableIntStateOf(0xFF1E4FC2.toInt())
+    private var c600 by mutableIntStateOf(0xFF1E4FC2.toInt())
 
-    fun init(ctx: Context) {
-        if (Build.VERSION.SDK_INT < 31) return
+    /** Перечитывает системные цвета; true, если они изменились. Цвета берутся из переданного контекста (у окна он видит актуальную палитру). */
+    fun init(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        var changed = false
         runCatching {
-            val c = ctx.applicationContext
-            c300 = c.getColor(android.R.color.system_accent1_300)
-            c500 = c.getColor(android.R.color.system_accent1_500)
-            c600 = c.getColor(android.R.color.system_accent1_600)
+            val n300 = ctx.getColor(android.R.color.system_accent1_300)
+            val n500 = ctx.getColor(android.R.color.system_accent1_500)
+            val n600 = ctx.getColor(android.R.color.system_accent1_600)
+            changed = n300 != c300 || n500 != c500 || n600 != c600
+            c300 = n300; c500 = n500; c600 = n600
         }
+        return changed
     }
 
     /** Основной цвет акцента (ARGB). */
