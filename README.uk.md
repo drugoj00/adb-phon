@@ -18,7 +18,7 @@ ADB-phon підключається до ADB цього ж телефона (а�
 
 **Версія 31.0.** [ADB-phon-31.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `1b5bbace75932394400ba0086d6e77d47ffdb173b9e3199d4682212707db87c2`
+SHA-256: `144e16ee51d850c8f1284addb7a05083b89996595faa4fc8a827acc3b155cc22`
 
 ## Що нового в 31.0
 
