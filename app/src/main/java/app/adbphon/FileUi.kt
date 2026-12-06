@@ -102,7 +102,16 @@ object UiPrefs {
     /** Ключ вида отметки для сравнения моделей строк: при смене настроек строки перерисовываются. */
     fun lookKey(): Int = (((markSize * 31 + selBgMode) * 31 + selBg) * 31 + selTextMode) * 31 + selText
     /** Фон отмеченной строки (0: по умолчанию от [prim]). */
-    fun selBgColor(prim: Int, a: Float): Int = if (selBgMode == 1) (selBg and 0x00FFFFFF) or ((0.55f * 255).toInt() shl 24) else (prim and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
+    fun selBgColor(prim: Int, a: Float): Int {
+        if (selBgMode == 1 && selBgSys && SystemAccent.available) {
+            // 31.0 (перевыпуск 2): «Цвет системы» берёт тон, который программа показывает в кнопках; тёмная тема определяется по основному цвету (в тёмной он светлый)
+            // в тёмной теме светлый тон 200 с заливкой 50 %, в светлой тёмный тон 600 с заливкой 35 %: цвет узнаётся как у кнопок, обычный текст читается
+            val dark = androidx.core.graphics.ColorUtils.calculateLuminance(prim) > 0.35
+            val c = SystemAccent.selection(dark)
+            return (c and 0x00FFFFFF) or (((if (dark) 0.50f else 0.35f) * 255).toInt() shl 24)
+        }
+        return if (selBgMode == 1) (selBg and 0x00FFFFFF) or ((0.55f * 255).toInt() shl 24) else (prim and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
+    }
     fun setMarkSize(ctx: Context, v: Int) { markSize = v.coerceIn(0, 2); sp(ctx).edit().putInt("mark_size", markSize).apply() }
     fun setSelBgTheme(ctx: Context) { selBgMode = 0; sp(ctx).edit().putInt("sel_bg_mode", 0).apply() }
     fun setSelBg(ctx: Context, c: Int) { selBg = c; selBgMode = 1; selBgSys = false; sp(ctx).edit().putInt("sel_bg", c).putInt("sel_bg_mode", 1).putBoolean("sel_bg_sys", false).apply() }
