@@ -840,6 +840,7 @@
     <string name="set_show_size_hint">В списке «Файлов» под названием: размер и дата.</string>
     <string name="fc_title">Цвет папки</string>
     <string name="fc_reset">Сбросить цвет и значок</string>
+    <string name="fc_deep">И для всех вложенных папок</string>
     <string name="fc_yellow">Жёлтая</string>
     <string name="fc_orange">Оранж.</string>
     <string name="fc_red">Красная</string>
