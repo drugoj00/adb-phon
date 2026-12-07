@@ -840,6 +840,7 @@
     <string name="set_show_size_hint">У списку «Файлів» під назвою: розмір і дата.</string>
     <string name="fc_title">Колір теки</string>
     <string name="fc_reset">Скинути колір і значок</string>
+    <string name="fc_deep">І для всіх вкладених тек</string>
     <string name="fc_yellow">Жовта</string>
     <string name="fc_orange">Помаран.</string>
     <string name="fc_red">Червона</string>
