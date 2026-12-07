@@ -303,7 +303,7 @@ private fun staticIcon(e: RvEnv, r: RR, open: Boolean): StaticIcon? {
         if (appFolderPkg(full.substringBeforeLast('/', ""), full.substringAfterLast('/')) != null) return null
         val fk = folderKey(e.p, full)
         if (CustomIcons.specNow(e.ctx, "f:$fk") != null) return null
-        return folder(UiPrefs.folderColors[fk] ?: UiPrefs.folderDefault)
+        return folder(UiPrefs.folderColor(fk) ?: UiPrefs.folderDefault)
     }
     val f = r.file
     if (f != null) {
@@ -778,7 +778,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         }
         // плашка и полоска выбора
         val blockHead = rr.grp > 0 && (rr.gTop and 2) != 0   // шапка блока (раскрытая папка) без отдельного оттенка: фон как у детей, выбор показывает только полоска слева
-        val bgc = if (mm.selected && !blockHead) e.alpha(e.prim, .22f) else if (mm.chkOn && rr.selE != null) UiPrefs.selBgColor(e.prim, .12f)
+        val bgc = if (mm.selected && !blockHead) e.alpha(e.prim, .22f) else if (mm.chkOn && rr.selE != null) UiPrefs.selBgColor(e.prim, .12f, isDarkTheme(e.onSurface))
         else 0
         if (rr.grp == 0 && rr.header == 0) { bgPaint.style = Paint.Style.FILL; bgPaint.color = closedBg(isDarkTheme(e.onSurface), e.prim); c.drawRect(0f, 0f, w, h, bgPaint) }
         if (rr.grp > 0) {

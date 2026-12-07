@@ -399,7 +399,7 @@ object FmRootCfg {
         if (map.size != ks.size) return ks
         val needColor = cfg.keyOf(SGroup.DIR) == SKey.COLOR
         // 10.0 (chk): цвет сетевой папки хранится с приставкой «smb:» (так его задаёт панель сети)
-        val ctx = SortCtx({ null }, { map[it]?.let { k -> if (k.count >= 0) k.count else appCount[k.id] ?: kids[k.id]?.size } ?: -1 }, { if (needColor) map[it]?.let { k -> UiPrefs.folderColors[if (k.id.startsWith("N|")) "smb:" + k.path else folderKey(p, k.path)] } ?: UiPrefs.folderDefault else 0 })
+        val ctx = SortCtx({ null }, { map[it]?.let { k -> if (k.count >= 0) k.count else appCount[k.id] ?: kids[k.id]?.size } ?: -1 }, { if (needColor) map[it]?.let { k -> UiPrefs.folderColor(if (k.id.startsWith("N|")) "smb:" + k.path else folderKey(p, k.path)) } ?: UiPrefs.folderDefault else 0 })
         return SortEngine.sort(map.keys.toList(), cfg, ctx).mapNotNull { map[it] }
     }
     /** Узлы, содержимое которых нужно перечитать «на месте» (без «Загрузки…» и без схлопывания списка): после удаления и копирования. */

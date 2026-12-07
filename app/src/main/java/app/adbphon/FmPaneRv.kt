@@ -89,7 +89,7 @@ private fun paneStaticIcon(e: RvEnv, p: FmPane, it: PaneRvItem, open: Boolean): 
         val key = folderKey(p, full)
         if (appFolderPkg(full.substringBeforeLast('/', ""), full.substringAfterLast('/')) != null) return null
         if (CustomIcons.specNow(e.ctx, "f:$key") != null) return null
-        val c = (UiPrefs.folderColors[key] ?: UiPrefs.folderDefault).coerceIn(0, FOLDER_COLORS.size - 1)
+        val c = (UiPrefs.folderColor(key) ?: UiPrefs.folderDefault).coerceIn(0, FOLDER_COLORS.size - 1)
         return StaticIcon("D|$c|$open|$px", { val (top, bot) = FOLDER_COLORS[c]; drawFolderG(top, bot, open) })
     }
     if (p.src == "smb" && p.smb is AppsFs) return null
@@ -288,12 +288,12 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         val txtCol = if (mm.sel && UiPrefs.selTextMode == 1) UiPrefs.selText else e.content
         title.applyStyle(e, if (dense) 15f else 14f, if (dense) 17f else 18f, 700, txtCol)
         if (mm.sub.isNotEmpty()) { sub.visibility = VISIBLE; sub.text = mm.sub; sub.applyStyle(e, if (dense) 11f else 10f, if (dense) 13f else 12f, 600, e.alpha(txtCol, .6f)) } else sub.visibility = GONE
-        // 03.12.2026 (wad72): размер метки по настройке: обычная / малая / без метки (тогда выбор виден по фону и цвету текста)
+        // 03.12.2026: размер метки по настройке: обычная / малая / без метки (тогда выбор виден по фону и цвету текста)
         val mk = UiPrefs.markSize
         val mkView = e.dp(if (mk == 0) (if (tv) 40f else 34f) else if (mk == 1) (if (tv) 26f else 20f) else 8f).toInt()
         chk.layoutParams = LinearLayout.LayoutParams(mkView, if (mk == 0) mkView else e.dp(if (tv) 40f else 34f).toInt()).also { it2 -> it2.marginStart = e.dp(4).toInt(); it2.marginEnd = e.dp(4).toInt() }
         chk.visibility = if (mk == 2) INVISIBLE else VISIBLE
-        chk.on = mm.sel; chk.part = mm.part; chk.parent = mm.sel && mm.open; chk.boxPx = if (mk == 0) e.dp(if (tv) 29f else 23.5f) else e.dp(if (tv) 16f else 13f); chk.strokePx = e.dp(if (mk == 0) 2f else 1.5f); chk.fill = mm.chkColor; chk.onSurface = e.onSurface; chk.invalidate()      // 24.11.2026: без этого галочка не перерисовывалась при смене отметки (жалоба wad72)
+        chk.on = mm.sel; chk.part = mm.part; chk.parent = mm.sel && mm.open; chk.boxPx = if (mk == 0) e.dp(if (tv) 29f else 23.5f) else e.dp(if (tv) 16f else 13f); chk.strokePx = e.dp(if (mk == 0) 2f else 1.5f); chk.fill = mm.chkColor; chk.onSurface = e.onSurface; chk.invalidate()      // 24.11.2026: без этого галочка не перерисовывалась при смене отметки (жалоба )
         (zone.layoutParams as LayoutParams).width = e.dp(if (tv) 76 else 64).toInt()
         val ck = countKey(p, f, fullOf(p, it))
         if (ck != null && mm.cnt == null && !FolderCounts.has(ck)) {
@@ -320,7 +320,7 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             c.drawRect(0f, 0f, w, h, paint)
             drawBlockFrame(c, e, paint, i.grp, i.gTop, i.gBot, w, h)
         }
-        val bg = if (mm.sel) UiPrefs.selBgColor(e.prim, .20f) else 0
+        val bg = if (mm.sel) UiPrefs.selBgColor(e.prim, .20f, isDarkTheme(e.onSurface)) else 0
         if (bg != 0) { paint.style = Paint.Style.FILL; paint.color = bg; c.drawRect(0f, 0f, w, h, paint) }
         paint.style = Paint.Style.STROKE
         if (i.node != null && depth > 0) {
@@ -380,7 +380,7 @@ private fun PaneIconCompose(p: FmPane, it: PaneRvItem) {
     val full = fullOf(p, it)
     if (f.isDir) {
         val key = folderKey(p, full)
-        FolderOrAppIcon(full, UiPrefs.folderColors[key] ?: UiPrefs.folderDefault, it.node != null && it.nodePath in p.expanded, 32.dp, Modifier, customKey = "f:" + key)
+        FolderOrAppIcon(full, UiPrefs.folderColor(key) ?: UiPrefs.folderDefault, it.node != null && it.nodePath in p.expanded, 32.dp, Modifier, customKey = "f:" + key)
     } else if (p.src == "smb" && p.smb is AppsFs) AppsRowIcon(f.name, 32.dp)
     else FileTypeIcon(f.name, f.ext, if (p.src == "local") full else null, 32.dp,
         remote = if (p.src == "adb" && f.size > 0 && (f.ext == "apk" || f.ext == "apks" || f.ext == "xapk" || f.ext == "apkm"))

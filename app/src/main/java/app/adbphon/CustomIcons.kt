@@ -91,7 +91,7 @@ object CustomIcons {
         return null
     }
 
-    /** 20.11.2026 (4PDA, wad72: «назначенных самим иконок не видно»): расширения, для которых назначен свой значок. */
+    /** 20.11.2026: расширения, для которых назначен свой значок. */
     @Composable
     fun assignedExts(): List<String> {
         ver.let { }
@@ -100,7 +100,37 @@ object CustomIcons {
     }
 
     /** 22.11.2026: то же, что [spec], но не Composable (для списка на RecyclerView): читает [ver], значит подписка на изменения сохраняется при чтении из snapshotFlow. */
-    fun specNow(c: Context, key: String): Spec? { ver.let { }; return resolve(c, raw(c, key)) }
+    fun specNow(c: Context, key: String): Spec? { ver.let { }; return resolve(c, raw(c, effKey(key))) }
+
+    /** 32.0: значок и цвет «и для всех вложенных»: ключ папки, настройки которой действуют для [key]. Своя настройка папки сильнее унаследованной. */
+    fun folderEff(key: String): String {
+        ver.let { }
+        if (UiPrefs.folderDeep.isEmpty()) return key
+        if (UiPrefs.folderColors.containsKey(key) || ctxRef?.let { raw(it, "f:$key") } != null) return key
+        var k = key
+        while (true) {
+            val i = k.lastIndexOf('/')
+            if (i < 0) return key
+            k = k.substring(0, i)
+            if (UiPrefs.folderDeep.containsKey(k)) return k
+        }
+    }
+
+    private fun effKey(key: String): String = if (key.startsWith("f:")) "f:" + folderEff(key.substring(2)) else key
+
+    /** Включить или снять «для всех вложенных»: при включении у вложенных убираются свои цвет и значок, новые папки внутри получают то же сами. */
+    fun setFolderDeep(c: Context, key: String, on: Boolean) {
+        if (on) {
+            val under = "$key/"
+            UiPrefs.folderColors.keys.filter { it.startsWith(under) }.toList().forEach { UiPrefs.setFolderColor(c, it, null) }
+            UiPrefs.folderDeep.keys.filter { it.startsWith(under) }.toList().forEach { UiPrefs.setFolderDeepFlag(c, it, false) }
+            val s = sp(c); val e = s.edit()
+            s.all.keys.filter { it.startsWith("f:$under") }.forEach { e.remove(it) }
+            e.apply()
+        }
+        UiPrefs.setFolderDeepFlag(c, key, on)
+        ver++
+    }
 
     /** 22.11.2026: то же, что [specFor], но не Composable. */
     fun specForNow(c: Context, ext: String, localPath: String?, cat: FCat, fileOnly: Boolean = false): Spec? {
@@ -116,7 +146,7 @@ object CustomIcons {
     fun spec(key: String): Spec? {
         ver.let { }
         val c = LocalContext.current
-        return resolve(c, raw(c, key))
+        return resolve(c, raw(c, effKey(key)))
     }
 
     /** Значок для файла: по полному пути (один файл), затем по расширению, затем по категории. */

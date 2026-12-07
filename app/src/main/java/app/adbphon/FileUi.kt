@@ -79,7 +79,7 @@ object UiPrefs {
     var narrow by mutableStateOf(true)
     /** Миниатюры фото и видео вместо значков (по умолчанию включены). */
     var thumbs by mutableStateOf(true)
-    /** 20.11.2026 (4PDA, wad72): значок самого приложения у .apk (из файла), как в Total Commander; по умолчанию включён. */
+    /** 20.11.2026: значок самого приложения у .apk (из файла), как в Total Commander; по умолчанию включён. */
     var apkIcons by mutableStateOf(true)
     /** 20.11.2026: цвет стрелок раскрытия у папок: 0 авто (в цвет текста), 1 акцент темы, 2 синий (как раньше), 3 свой цвет [arrowCustom]. */
     var arrowMode by mutableStateOf(0)
@@ -91,7 +91,7 @@ object UiPrefs {
     /** 26.11.2026 (слово владелицы): цвет закрашенного квадратика отметки: 0 как в теме, 1 свой. */
     var checkMode by mutableStateOf(0)
     var checkCustom by mutableStateOf(0xFF43A047.toInt())
-    /** 03.12.2026 (4PDA, wad72): метка отмеченного файла: 0 обычный квадратик, 1 малая (по умолчанию), 2 без метки (выбор показывает фон и цвет текста). */
+    /** 03.12.2026: метка отмеченного файла: 0 обычный квадратик, 1 малая (по умолчанию), 2 без метки (выбор показывает фон и цвет текста). */
     var markSize by mutableStateOf(1)
     /** Цвет фона отмеченной строки: 0 от основного цвета темы, 1 свой [selBg]. */
     var selBgMode by mutableStateOf(0)
@@ -102,11 +102,12 @@ object UiPrefs {
     /** Ключ вида отметки для сравнения моделей строк: при смене настроек строки перерисовываются. */
     fun lookKey(): Int = (((markSize * 31 + selBgMode) * 31 + selBg) * 31 + selTextMode) * 31 + selText
     /** Фон отмеченной строки (0: по умолчанию от [prim]). */
-    fun selBgColor(prim: Int, a: Float): Int {
+    fun selBgColor(prim: Int, a: Float, dark: Boolean): Int {
         if (selBgMode == 1 && selBgSys && SystemAccent.available) {
-            // 31.0 (перевыпуск 2): «Цвет системы» берёт тон, который программа показывает в кнопках; тёмная тема определяется по основному цвету (в тёмной он светлый)
+            // 31.0 (перевыпуск 2): «Цвет системы» берёт тон, который программа показывает в кнопках
             // в тёмной теме светлый тон 200 с заливкой 50 %, в светлой тёмный тон 600 с заливкой 35 %: цвет узнаётся как у кнопок, обычный текст читается
-            val dark = androidx.core.graphics.ColorUtils.calculateLuminance(prim) > 0.35
+            // 07.12.2026: тёмная тема передаётся вызывающим по цвету текста темы. Раньше определялась по яркости основного цвета,
+            // и при своём синем, фиолетовом или красном цвете тёмная тема принималась за светлую: выделение становилось почти чёрно-синим
             val c = SystemAccent.selection(dark)
             return (c and 0x00FFFFFF) or (((if (dark) 0.50f else 0.35f) * 255).toInt() shl 24)
         }
@@ -131,6 +132,10 @@ object UiPrefs {
     var folderDefault by mutableStateOf(0)
     /** Цвет конкретной папки: ключ «источник|путь» → номер цвета палитры. */
     val folderColors = mutableStateMapOf<String, Int>()
+    /** 32.0: папки, чей цвет и значок действуют и на все вложенные. */
+    val folderDeep = mutableStateMapOf<String, Boolean>()
+    /** Цвет папки с учётом «и для всех вложенных»; null: цвет по умолчанию. */
+    fun folderColor(key: String): Int? = folderColors[CustomIcons.folderEff(key)]
     /** Как открывать фото, аудио и видео: «builtin» (встроенный просмотрщик, по умолчанию) или пакет другого приложения. */
     val openAs = mutableStateMapOf<String, String>()
     /** Запомненный способ установки по расширению (apk, apks, apkm, xapk): нужен значкам файлов. */
@@ -151,7 +156,7 @@ object UiPrefs {
     fun init(ctx: Context) {
         SystemAccent.init(ctx)
         val p = sp(ctx)
-        // 27.11.2026 (wad72, 4PDA p=146226768): выключенный узкий шрифт после перезапуска включался снова: выбор не читался
+        // 27.11.2026: выключенный узкий шрифт после перезапуска включался снова: выбор не читался
         narrow = p.getBoolean("narrow_font", true)
         CustomFont.init(ctx)
         thumbs = p.getBoolean("thumbs", true)
@@ -178,6 +183,9 @@ object UiPrefs {
         sideScale = p.getInt("side_scale", 0).coerceIn(0, 2)
         askInstaller = p.getBoolean("ask_installer", true)
         folderDefault = p.getInt("folder_default", 0).coerceIn(0, FOLDER_COLORS.size - 1)
+        CustomIcons.init(ctx)
+        folderDeep.clear()
+        p.getString("folder_deep", "").orEmpty().split('\n').forEach { if (it.isNotEmpty()) folderDeep[it] = true }
         folderColors.clear()
         p.getString("folder_colors", "").orEmpty().split('\n').forEach { l -> val i = l.lastIndexOf('='); if (i > 0) l.substring(i + 1).toIntOrNull()?.let { folderColors[l.substring(0, i)] = it } }
         openAs.clear()
@@ -212,6 +220,10 @@ object UiPrefs {
         if (i == null) folderColors.remove(key) else folderColors[key] = i
         sp(ctx).edit().putString("folder_colors", folderColors.entries.joinToString("\n") { it.key + "=" + it.value }).apply()
     }
+    fun setFolderDeepFlag(ctx: Context, key: String, on: Boolean) {
+        if (on) folderDeep[key] = true else folderDeep.remove(key)
+        sp(ctx).edit().putString("folder_deep", folderDeep.keys.joinToString("\n")).apply()
+    }
     fun setOpenAs(ctx: Context, cat: String, v: String) { openAs[cat] = v; sp(ctx).edit().putString("open_as_$cat", v).apply() }
 
     /** Узкий системный шрифт того же размера: в строку помещается больше текста. null: обычный. */
@@ -236,12 +248,12 @@ object TreeDim {
     fun arrow(tv: Boolean): Int = if (tv) 30 else if (UiPrefs.compactTree) 16 else 20
     val fmArrow: Int get() = if (UiPrefs.compactTree) 18 else 22
     /**
-     * 15.0 код 75 (просьба wad72, 4PDA): дерево «Источников», обычный (не компактный) режим, строки вложенного уровня: промежуток точка–стрелка был 13,9 dp, стрелка–значок 9,2 dp (измерено на A14);
+     * 15.0 код 75 (просьба , 4PDA): дерево «Источников», обычный (не компактный) режим, строки вложенного уровня: промежуток точка–стрелка был 13,9 dp, стрелка–значок 9,2 dp (измерено на A14);
      * добавка после поля стрелки уравнивает их. В компактном режиме промежутки уже равны (7,8 и 7,5 dp), добавка 0.
      */
     fun rootSp(level: Int): Int = if (!UiPrefs.compactTree && level > 0) 5 else 0
     /**
-     * 16.0 код 79 (4PDA, wad72: «промежутки в дереве у меня не меняются»): код 75 выровнял только дерево «Источников», а список «Файлов» в режиме дерева (FileManager, строки папки с треугольником)
+     * 16.0 код 79: код 75 выровнял только дерево «Источников», а список «Файлов» в режиме дерева (FileManager, строки папки с треугольником)
      * остался прежним (на A14 видимые промежутки точка–стрелка и стрелка–значок различались, цифры в журнале отчёта). Поле стрелки теперь 18 dp (компактно) или 22 dp, видимый треугольник 12 dp стоит в нём не по центру, а с отступом слева:
      * промежутки между краем точки, видимой частью треугольника и значком равны (закрытый и раскрытый треугольник считаются отдельно), общая ширина строки не меняется.
      */
@@ -517,7 +529,7 @@ object Thumbs {
 
     /**
      * Значок самого приложения из APK. null: файл не читается или значка нет.
-     * 16.0 код 79 (4PDA, wad72: Android 16, realme UI 7: «у обоих просто значки APK»): порядок способов и подробная причина в журнале по каждому:
+     * 16.0 код 79: порядок способов и подробная причина в журнале по каждому:
      * 1) система (getPackageArchiveInfo + loadIcon; значок «по умолчанию» и исключения не принимаются за успех, вместо loadIcon пробуется прямой getDrawableForDensity),
      * 2) свой разбор архива: манифест + таблица ресурсов resources.arsc (ApkIconRes и ApkIconDraw: картинки с любыми именами, адаптивные, векторные значки),
      * 3) прежний запасной способ: картинка с именем ic_launcher/icon из zip.
@@ -805,7 +817,7 @@ fun FileTypeIcon(name: String, ext: String, localPath: String?, size: Dp, modifi
     }
     val apkOn = UiPrefs.apkIcons
     LaunchedEffect(localPath, other, remote?.key, apkOn) {
-        // 20.11.2026 (wad72): настройка «Значок приложения у .apk» выключена: у APK обычный значок типа
+        // 20.11.2026: настройка «Значок приложения у .apk» выключена: у APK обычный значок типа
         if (cat == FCat.APK && !apkOn) { bmp = null; Thumbs.apkBranch(name, localPath, "настройка «Значок приложения у .apk» выключена"); return@LaunchedEffect }
         if (cat == FCat.APK && localPath == null && remote == null) Thumbs.apkBranch(name, null, "нет пути и нет удалённого источника (localPath=null, remote=null): значок не запрашивается")
         if (localPath == null && remote != null && other == null && cat == FCat.APK) {
@@ -920,11 +932,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.withTransformRot(de
 fun FolderColorDialog(title: String, current: Int?, showReset: Boolean, onPick: (Int?) -> Unit, onClose: () -> Unit, iconKey: String? = null) {
     val ctxFc = androidx.compose.ui.platform.LocalContext.current
     var iconPick by remember { mutableStateOf(false) }
-    if (iconPick && iconKey != null) CustomIconPicker(title, iconKey) { iconPick = false }
+    // 32.0: «и для всех вложенных папок» (только у окна конкретной папки)
+    val fkey = iconKey?.removePrefix("f:")
+    var deep by remember { mutableStateOf(fkey != null && UiPrefs.folderDeep.containsKey(fkey)) }
+    fun hasOwn() = fkey != null && (UiPrefs.folderColors.containsKey(fkey) || CustomIcons.raw(ctxFc, "f:$fkey") != null)
+    if (iconPick && iconKey != null) CustomIconPicker(title, iconKey) { iconPick = false; if (deep && fkey != null && hasOwn()) CustomIcons.setFolderDeep(ctxFc, fkey, true) }
     LAlertDialog(
         onDismissRequest = onClose, title = { Text(androidx.compose.ui.res.stringResource(R.string.fc_title) + ": " + title, fontSize = 16.sp, maxLines = 1) },
         text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().barScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (iconKey != null) {
                     Row(Modifier.fillMaxWidth().clickable { iconPick = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         val cs = CustomIcons.spec(iconKey)
@@ -932,11 +948,15 @@ fun FolderColorDialog(title: String, current: Int?, showReset: Boolean, onPick: 
                         Text(androidx.compose.ui.res.stringResource(R.string.ic_choose), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
                     }
                 }
+                if (fkey != null) Row(Modifier.fillMaxWidth().clickable { deep = !deep; if (hasOwn()) CustomIcons.setFolderDeep(ctxFc, fkey, deep) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.Checkbox(deep, null)
+                    Text(androidx.compose.ui.res.stringResource(R.string.fc_deep))
+                }
                 FOLDER_COLORS.chunked(4).forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         row.forEachIndexed { c, _ ->
                             val i = r * 4 + c
-                            Column(Modifier.clickable { onPick(i) }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.clickable { onPick(i); if (fkey != null && deep) CustomIcons.setFolderDeep(ctxFc, fkey, true) }.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box { FolderIcon(i, false, 44.dp); if (current == i) Icon(Icons.Filled.Check, null, Modifier.size(20.dp).align(Alignment.Center), tint = Color.White) }
                                 Text(androidx.compose.ui.res.stringResource(FOLDER_COLOR_NAMES[i]), fontSize = 10.sp, maxLines = 1)
                             }
@@ -945,7 +965,7 @@ fun FolderColorDialog(title: String, current: Int?, showReset: Boolean, onPick: 
                 }
             }
         },
-        confirmButton = { if (showReset) TextButton({ if (iconKey != null) CustomIcons.set(ctxFc, iconKey, null); onPick(null) }) { Text(androidx.compose.ui.res.stringResource(R.string.fc_reset)) } else TextButton(onClose) { Text(androidx.compose.ui.res.stringResource(R.string.btn_close)) } },
+        confirmButton = { if (showReset) TextButton({ if (iconKey != null) { CustomIcons.set(ctxFc, iconKey, null); if (fkey != null) CustomIcons.setFolderDeep(ctxFc, fkey, false) }; onPick(null) }) { Text(androidx.compose.ui.res.stringResource(R.string.fc_reset)) } else TextButton(onClose) { Text(androidx.compose.ui.res.stringResource(R.string.btn_close)) } },
         dismissButton = { if (showReset) TextButton(onClose) { Text(androidx.compose.ui.res.stringResource(R.string.btn_close)) } },
     )
 }
