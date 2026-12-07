@@ -841,6 +841,7 @@
     <string name="set_show_size_hint">In the Files list under the name: size and date.</string>
     <string name="fc_title">Folder color</string>
     <string name="fc_reset">Reset color and icon</string>
+    <string name="fc_deep">And all subfolders</string>
     <string name="fc_yellow">Yellow</string>
     <string name="fc_orange">Orange</string>
     <string name="fc_red">Red</string>
