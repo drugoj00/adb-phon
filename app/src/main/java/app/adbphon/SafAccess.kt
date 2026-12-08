@@ -264,6 +264,22 @@ object SafAccess {
     fun documentUri(path: String): Uri = uriOf(path)
 
     // ---------- копирование и перенос с участием SAF ----------
+    /**
+     * 08.12.2026: размер и число файлов дерева на съёмном томе под SAF (File.length там 0, поэтому у копии «с карты» полоска не знала объёма
+     * и стояла на месте). Пара (байты, файлы); при больше чем [limit] записей считать бросаем: (-1, -1), полоска тогда по именам.
+     */
+    fun treeStats(path: String, limit: Int = 20000): Pair<Long, Int> {
+        var left = limit
+        var bytes = 0L; var files = 0
+        fun walk(p: String, n: Node?) {
+            if (left <= 0) return
+            val node = n ?: nodeOf(p) ?: return
+            left--
+            if (node.dir) for (k in kidsOf(p)) walk(join(p, k.name), k) else { bytes += node.size; files++ }
+        }
+        return try { walk(path, null); if (left <= 0) -1L to -1 else bytes to files } catch (e: Throwable) { -1L to -1 }
+    }
+
     private fun nodeOf(path: String): Node? =
         if (needs(path)) stat(path) else File(path).takeIf { it.exists() }?.let { Node(it.name, it.isDirectory, if (it.isDirectory) 0L else it.length(), it.lastModified()) }
 

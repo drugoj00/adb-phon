@@ -322,9 +322,49 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
     }
 
     /** Загрузка из телефона в облако: файл — copyto, папка — copy её содержимого в папку назначения (создаётся). Существующие файлы перезаписываются. */
-    suspend fun upload(src: File, destPath: String, isDir: Boolean) {
-        val r = Rclone.run(ctx, listOf(if (isDir) "copy" else "copyto", src.absolutePath, spec(destPath)) + Rclone.common, 6 * 60 * 60_000L)
-        if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+    suspend fun upload(src: File, destPath: String, isDir: Boolean) = upload(src, destPath, isDir, null)
+
+    /**
+     * 08.12.2026 (владелец: полоска висит на нуле, пока копируется): с [j] движок печатает ход раз в секунду («12.5 MiB / 100 MiB, 12%…»),
+     * сделанные байты идут в полоску; «Отмена» сразу останавливает движок. После конца добирается остаток до полного размера.
+     */
+    suspend fun upload(src: File, destPath: String, isDir: Boolean, j: OpProgress?) {
+        val args = listOf(if (isDir) "copy" else "copyto", src.absolutePath, spec(destPath)) + Rclone.common
+        if (j == null) {
+            val r = Rclone.run(ctx, args, 6 * 60 * 60_000L)
+            if (!r.ok) throw java.io.IOException(Rclone.reason(r))
+            return
+        }
+        if (j.cancelled) throw LocalOps.Cancelled()
+        val counted = java.util.concurrent.atomic.AtomicLong(0)
+        val stat = Regex("([0-9.,]+)\\s*([KMGTP]?i?B(?:ytes?)?)\\s*/\\s*[0-9.,]+")
+        fun bytesOf(num: String, unit: String): Long {
+            val v = num.replace(',', '.').toDoubleOrNull() ?: return 0L
+            val m = when (unit.uppercase().firstOrNull()) { 'K' -> 1024.0; 'M' -> 1024.0 * 1024; 'G' -> 1024.0 * 1024 * 1024; 'T' -> 1024.0 * 1024 * 1024 * 1024; else -> 1.0 }
+            return (v * m).toLong()
+        }
+        val extra = listOf("--stats", "1s", "--stats-one-line", "--stats-log-level", "NOTICE")
+        kotlinx.coroutines.coroutineScope {
+            val run = async(Dispatchers.IO) {
+                Rclone.run(ctx, args + extra, 6 * 60 * 60_000L, null) { line ->
+                    val m = stat.find(line)
+                    if (m != null) {
+                        val n = bytesOf(m.groupValues[1], m.groupValues[2])
+                        val c = counted.get()
+                        if (n > c) { j.bytes(n - c); counted.set(n) }
+                    }
+                }
+            }
+            val watch = launch(Dispatchers.IO) { while (true) { delay(400); if (j.cancelled) { run.cancel(); break } } }
+            try {
+                val r = try { run.await() } catch (e: kotlinx.coroutines.CancellationException) { if (j.cancelled) null else throw e }
+                if (r != null && !r.ok) throw java.io.IOException(Rclone.reason(r))
+            } finally { watch.cancel() }
+        }
+        if (j.cancelled) throw LocalOps.Cancelled()
+        val total = if (isDir) LocalOps.size(src) else src.length()
+        val c = counted.get()
+        if (total > c) j.bytes(total - c)
     }
 
     /**

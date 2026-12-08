@@ -185,7 +185,7 @@ class FmJob(val title: String, val total: Int, val bytesMode: Boolean = true) : 
     private val acc = AtomicLong(0)
     private val accFiles = AtomicLong(0)
     private var lastPub = 0L
-    private var lastUnits = 0L
+    private val samples = java.util.ArrayDeque<LongArray>()   // (время мс, сделано единиц) для скорости
     private var lastName = ""
 
     /** 11.0: полоса всегда определённая, если хоть что-то известно: байты, иначе файлы, иначе число элементов списка; бегущая только когда нет ничего. */
@@ -208,11 +208,16 @@ class FmJob(val title: String, val total: Int, val bytesMode: Boolean = true) : 
         val t = nowMs()
         if (!force && t - lastPub < 100) return
         val units = acc.get()
-        if (lastPub != 0L && t > lastPub) {
-            val inst = (units - lastUnits) * 1000f / (t - lastPub)
-            speed = if (speed == 0f) inst else speed * 0.7f + inst * 0.3f
+        // 08.12.2026 (A14, копия на карту: «220 МБ/с, ещё 0:03» при настоящих 16 МБ/с): карта пишет порциями с паузами сброса, и скорость
+        // по соседним коротким отрезкам завышалась в разы. Теперь это среднее за последние 15 секунд
+        synchronized(samples) {
+            val last = samples.peekLast()
+            if (last == null || t - last[0] >= 400) samples.addLast(longArrayOf(t, units))
+            while (samples.size > 2 && t - samples.peekFirst()[0] > 15000) samples.removeFirst()
+            val first = samples.peekFirst()
+            if (t - first[0] >= 1500) speed = (units - first[1]) * 1000f / (t - first[0])
         }
-        lastPub = t; lastUnits = units
+        lastPub = t
         doneUnits = units; filesDone = accFiles.toInt()
         if (lastName.isNotEmpty()) current = lastName
     }

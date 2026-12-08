@@ -24,6 +24,26 @@ object Pump {
         override fun file(name: String) {}
         override fun item() {}
     }
+    /**
+     * 08.12.2026: операция из двух проходов (копия во временную папку и отправка оттуда): каждый даёт долю [k] байт, имя файла и отмена проходят,
+     * чтобы полоска шла равномерно, а не стояла на нуле, пока работает один из проходов.
+     */
+    class Share(private val j: OpProgress, private val k: Double) : OpProgress {
+        override val cancelled get() = j.cancelled
+        override fun bytes(n: Long) = j.bytes((n * k).toLong())
+        override fun file(name: String) = j.file(name)
+        override fun item() {}
+    }
+
+    /** Поток, который считает прочитанные байты в [j] и останавливается по отмене. */
+    class CountIn(i: InputStream, private val j: OpProgress?) : java.io.FilterInputStream(i) {
+        override fun read(): Int { if (j?.cancelled == true) throw LocalOps.Cancelled(); val n = super.read(); if (n >= 0) j?.bytes(1); return n }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (j?.cancelled == true) throw LocalOps.Cancelled()
+            val n = super.read(b, off, len); if (n > 0) j?.bytes(n.toLong()); return n
+        }
+    }
+
     private class Piece(val b: ByteArray, val n: Int)
 
     /** Перекачать [i] в [o]; закрывать потоки должен вызывающий. Возвращает число записанных байт. */

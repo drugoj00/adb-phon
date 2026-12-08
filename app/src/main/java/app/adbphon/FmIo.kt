@@ -2,6 +2,8 @@ package app.adbphon
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
@@ -242,8 +244,10 @@ object FmIo {
             if (!SafAccess.ensure(from)) return s(R.string.saf_not_granted)
             val stage = File(File(app.cacheDir, "fmsaf"), System.nanoTime().toString(36)).apply { mkdirs() }
             return try {
-                withContext(Dispatchers.IO) { SafAccess.copyTree(from, File(stage, name).path, false, noProgress) }
-                val r = copyMove(FmPane(-9, stage.path), dst, name, isDir, false, j, toName, false)
+                // 08.12.2026: оба прохода (карта во временную папку и оттуда в сеть) идут в полоску, каждый свою половину; раньше первый молчал
+                val half = j?.let { Pump.Share(it, 0.5) }
+                withContext(Dispatchers.IO) { SafAccess.copyTree(from, File(stage, name).path, false, half ?: noProgress) }
+                val r = copyMove(FmPane(-9, stage.path), dst, name, isDir, false, half, toName, false)
                 if (r == null && move) withContext(Dispatchers.IO) { SafAccess.delete(from) }
                 r
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { nice(e) } finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { stage.deleteRecursively() } }
@@ -256,9 +260,10 @@ object FmIo {
                     val stage = File(File(app.cacheDir, "fmx"), "c" + System.nanoTime().toString(36)).apply { mkdirs() }
                     try {
                         val part = File(stage, to.trimEnd('/').substringAfterLast('/'))
-                        smbToLocal(src.smb!!, from, isDir, part, j)
+                        val half = j?.let { Pump.Share(it, 0.5) }
+                        smbToLocal(src.smb!!, from, isDir, part, half)
                         if (j?.cancelled == true) throw LocalOps.Cancelled()
-                        (dst.smb as CloudFs).upload(part, to, isDir)
+                        (dst.smb as CloudFs).upload(part, to, isDir, half)
                         if (!move) null else when (val sf = src.smb) {
                             is ArchiveFs -> { sf.delete(listOf(from)); null }
                             is CloudFs -> sf.deletePath(from, isDir, false)
@@ -272,8 +277,9 @@ object FmIo {
                         if (!SafAccess.ensure(to)) return@withContext s(R.string.saf_not_granted)
                         val stage = File(File(app.cacheDir, "fmsaf"), System.nanoTime().toString(36)).apply { mkdirs() }
                         try {
-                            smbToLocal(src.smb!!, from, isDir, File(stage, to.trimEnd('/').substringAfterLast('/')), j)
-                            SafAccess.copyTree(File(stage, to.trimEnd('/').substringAfterLast('/')).path, to, false, noProgress)
+                            val half = j?.let { Pump.Share(it, 0.5) }
+                            smbToLocal(src.smb!!, from, isDir, File(stage, to.trimEnd('/').substringAfterLast('/')), half)
+                            SafAccess.copyTree(File(stage, to.trimEnd('/').substringAfterLast('/')).path, to, false, half ?: noProgress)
                         } finally { stage.deleteRecursively() }
                     } else smbToLocal(src.smb!!, from, isDir, File(to), j)
                     if (move) { if (src.smb is ArchiveFs) (src.smb as ArchiveFs).delete(listOf(from)) else delete(src, from)?.let { throw java.io.IOException(it) } }
@@ -281,8 +287,8 @@ object FmIo {
                 }
                 dst.src == "smb" && dst.smb is CloudFs -> if (src.src != "local") unsupported() else withContext(Dispatchers.IO) {
                     val f = File(from); j?.file(f.name)
-                    (dst.smb as CloudFs).upload(f, to, isDir)
-                    j?.bytes(if (isDir) 0L else f.length()); j?.item()
+                    (dst.smb as CloudFs).upload(f, to, isDir, j)
+                    j?.item()
                     if (move) File(from).deleteRecursively()
                     null
                 }
@@ -290,18 +296,31 @@ object FmIo {
                     if (src.src != "local") unsupported() else withContext(Dispatchers.IO) { a.addFiles(listOf(File(from) to to), j); if (move) File(from).deleteRecursively(); null }
                 } ?: unsupported()
                 src.src == "local" && dst.src == "local" && (SafAccess.needs(from) || SafAccess.needs(to)) -> {
-                    if (adbActive() && shellReadable(from) && shellReadable(to)) adbCopyMove(from, to, isDir, move)
+                    if (adbActive() && shellReadable(from) && shellReadable(to)) adbCopyMove(from, to, isDir, move, j)
                     else if ((SafAccess.needs(from) && !SafAccess.ensure(from)) || (SafAccess.needs(to) && !SafAccess.ensure(to))) s(R.string.saf_not_granted)
                     else withContext(Dispatchers.IO) { SafAccess.copyTree(from, to, move, j ?: noProgress); null }
                 }
                 src.src == "local" && dst.src == "local" -> withContext(Dispatchers.IO) { localCopyMove(File(from), File(to), move, j) }
-                remote && src.src != dst.src -> crossRemote(src, dst, from, to, isDir, move)
-                else -> adbCopyMove(from, to, isDir, move)
+                remote && src.src != dst.src -> crossRemote(src, dst, from, to, isDir, move, j)
+                else -> adbCopyMove(from, to, isDir, move, j)
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: LocalOps.Cancelled) { null } catch (e: Throwable) { nice(e) }
     }
 
-    private suspend fun adbCopyMove(from: String, to: String, isDir: Boolean, move: Boolean): String? {
+    /** Сколько байт уже лежит в назначении (файл или временный «.fmpart»; папка: сумма), 0 если ничего нет. Для полоски хода работы. */
+    private suspend fun adbDestBytes(to: String, isDir: Boolean): Long {
+        val cmd = if (isDir) "du -sk ${q(to)} 2>/dev/null" else "stat -c %s ${q(to)}.fmpart ${q(to)} 2>/dev/null"
+        val out = runCatching { sh(cmd, 8_000) }.getOrDefault("")
+        val nums = out.lines().mapNotNull { it.trim().takeIf { l -> l.isNotEmpty() }?.split(Regex("\\s+"))?.firstOrNull()?.toLongOrNull() }
+        return if (isDir) (nums.firstOrNull() ?: 0L) * 1024L else (nums.maxOrNull() ?: 0L)
+    }
+
+    /**
+     * 08.12.2026 (владелец: «копировал на карту памяти 1,3 ГБ, полоска висела в начале, файлы появились все сразу, когда скопировалось»):
+     * копирование оболочкой (`cp`) ничего не сообщало, поэтому полоска стояла на нуле до конца. Теперь, пока идёт команда, раз в секунду
+     * читается размер того, что уже лежит в назначении, и он идёт в полоску ([OpProgress.bytes]).
+     */
+    private suspend fun adbCopyMove(from: String, to: String, isDir: Boolean, move: Boolean, j: OpProgress? = null): String? {
         // на ADB: точный путь назначения (в том числе «имя (1)»), файл пишется во временный .fmpart и подменяется, чтобы не остаться с половиной
         val parent = to.substringBeforeLast('/', "").ifEmpty { "/" }
         val body = when {
@@ -309,7 +328,25 @@ object FmIo {
             isDir -> "cp -r ${q(from)} ${q(to)}"
             else -> "cp -f ${q(from)} ${q(to)}.fmpart && mv -f ${q(to)}.fmpart ${q(to)}"
         }
-        return failed(sh("mkdir -p ${q(parent)} && $body 2>&1", 20 * 60_000L))
+        val cmd = "mkdir -p ${q(parent)} && $body 2>&1"
+        if (j == null) return failed(sh(cmd, 20 * 60_000L))
+        j.file(from.trimEnd('/').substringAfterLast('/'))
+        return kotlinx.coroutines.coroutineScope {
+            var last = 0L
+            val poll = launch(Dispatchers.IO) {
+                while (true) {
+                    delay(1000)
+                    val n = adbDestBytes(to, isDir)
+                    if (n > last) { j.bytes(n - last); last = n }
+                }
+            }
+            val out = try { sh(cmd, 20 * 60_000L) } finally { poll.cancel() }
+            // после конца команды: добрать остаток до настоящего размера
+            val total = withContext(kotlinx.coroutines.NonCancellable) { adbDestBytes(to, isDir) }
+            if (total > last) j.bytes(total - last)
+            j.item()
+            failed(out)
+        }
     }
 
     /**
@@ -337,7 +374,7 @@ object FmIo {
             var tmp: File? = null
             val local: File = if (src.src == "local") File(sp) else File(tmpDir, System.nanoTime().toString(36) + "_" + name.replace(Regex("[^\\w.\\- ]"), "_")).also { tmp = it }
             try {
-                if (tmp != null) { if (src.smb is ArchiveFs) (src.smb as ArchiveFs).extractTo(sp, tmp!!, null) else src.smb!!.copyTo(sp, tmp!!, if (j == null) null else Pump.Half(j)) }   // 22.11.2026: скачивание с ходом (половина полосы, вторая половина: загрузка)
+                if (tmp != null) { if (src.smb is ArchiveFs) (src.smb as ArchiveFs).extractTo(sp, tmp!!, if (j == null) null else Pump.Half(j)) else src.smb!!.copyTo(sp, tmp!!, if (j == null) null else Pump.Half(j)) }   // 22.11.2026: скачивание с ходом (половина полосы, вторая половина: загрузка)
                 if (j?.cancelled == true) throw LocalOps.Cancelled()
                 fs.upload(local, dp, true, if (j != null && tmp != null) Pump.Half(j) else j)
             } finally { tmp?.delete() }
@@ -367,8 +404,30 @@ object FmIo {
         for (e in kotlinx.coroutines.runBlocking { smb.list(url) }) smbToLocal(smb, e.path, e.isDir, File(dest, e.name), j)
     }
 
+    /**
+     * 08.12.2026: операция, которая сама о ходе не сообщает (команда оболочки, движок облака): пока она идёт, [probe] раз в полсекунды говорит,
+     * сколько байт уже сделано, и разница уходит в полоску [j]. После конца добирается остаток. [j] null: просто выполняет.
+     */
+    private suspend fun <T> watched(j: OpProgress?, probe: suspend () -> Long, op: suspend () -> T): T {
+        if (j == null) return op()
+        return kotlinx.coroutines.coroutineScope {
+            var last = 0L
+            val poll = launch(Dispatchers.IO) {
+                while (true) {
+                    delay(500)
+                    val n = runCatching { probe() }.getOrDefault(0L)
+                    if (n > last) { j.bytes(n - last); last = n }
+                }
+            }
+            val r = try { op() } finally { poll.cancel() }
+            val n = runCatching { probe() }.getOrDefault(0L)
+            if (n > last) j.bytes(n - last)
+            r
+        }
+    }
+
     /** Копирование между этим телефоном и удалённым устройством ADB (пути разных устройств). */
-    private suspend fun crossRemote(src: FmPane, dst: FmPane, from: String, to: String, isDir: Boolean, move: Boolean): String? {
+    private suspend fun crossRemote(src: FmPane, dst: FmPane, from: String, to: String, isDir: Boolean, move: Boolean, j: OpProgress? = null): String? {
         // 26.11.2026: при переносе оригинал удаляется только когда размер КАЖДОГО файла совпал и все файлы папки скопированы
         var sure = true
         if (src.src == "local") {
@@ -380,8 +439,11 @@ object FmIo {
                 } else {
                     sh("mkdir -p ${q(dest.substringBeforeLast('/', "").ifEmpty { "/" })}")
                     val tmp = "$dest.fmpart"
-                    if (!f.inputStream().use { Adb.pushStream(it, f.length(), tmp) }) sure = false
+                    if (j?.cancelled == true) throw LocalOps.Cancelled()
+                    j?.file(f.name)
+                    if (!f.inputStream().use { Adb.pushStream(Pump.CountIn(it, j), f.length(), tmp) }) sure = false
                     failed(sh("mv -f ${q(tmp)} ${q(dest)} 2>&1"))?.let { throw java.io.IOException(it) }
+                    j?.item()
                 }
             }
             withContext(Dispatchers.IO) { push(File(from), to) }
@@ -396,8 +458,11 @@ object FmIo {
                 } else {
                     dest.parentFile?.mkdirs()
                     val tmp = File(dest.parentFile, dest.name + ".fmpart")
-                    try { if (!Adb.pull(path, tmp)) sure = false; if (dest.exists()) dest.delete(); if (!tmp.renameTo(dest)) throw java.io.IOException("rename failed") } catch (e: Throwable) { tmp.delete(); throw e }
+                    if (j?.cancelled == true) throw LocalOps.Cancelled()
+                    j?.file(dest.name)
+                    try { if (!watched(j, { tmp.length() }) { Adb.pull(path, tmp) }) sure = false; if (dest.exists()) dest.delete(); if (!tmp.renameTo(dest)) throw java.io.IOException("rename failed") } catch (e: Throwable) { tmp.delete(); throw e }
                     files++
+                    j?.item()
                 }
             }
             pull(from, isDir, File(to))
@@ -606,7 +671,8 @@ object FmIo {
         }
     }
 
-    suspend fun extract(src: FmPane, name: String, to: FmPane): String? {
+    /** 08.12.2026: [j] получает ход распаковки (сжатые байты архива) и отмену; раньше полоска стояла на месте до конца. */
+    suspend fun extract(src: FmPane, name: String, to: FmPane, j: OpProgress? = null): String? {
         val path = join(src.path, name); val l = name.lowercase()
         return try {
             when {
@@ -614,11 +680,12 @@ object FmIo {
                 src.src == "local" && to.src == "local" -> withContext(Dispatchers.IO) {
                     val dest = File(to.path)
                     when {
-                        isTar(l) -> tarWalk(tarIn(File(path))) { n, dir, _, ins -> val f = safe(dest, n); if (dir) f.mkdirs() else { f.parentFile?.mkdirs(); f.outputStream().use { o -> ins.copyTo(o) } } }
-                        l.endsWith(".gz") -> GZIPInputStream(File(path).inputStream()).use { i -> File(dest, name.removeSuffix(".gz")).outputStream().use { o -> i.copyTo(o) } }
+                        isTar(l) -> tarWalk(tarIn(File(path), j)) { n, dir, _, ins -> val f = safe(dest, n); if (dir) f.mkdirs() else { f.parentFile?.mkdirs(); f.outputStream().use { o -> ins.copyTo(o) } } }
+                        l.endsWith(".gz") -> GZIPInputStream(Pump.CountIn(File(path).inputStream(), j)).use { i -> File(dest, name.removeSuffix(".gz")).outputStream().use { o -> i.copyTo(o) } }
                         else -> ZipFile(File(path)).use { z -> z.entries().asSequence().forEach { e ->
+                            if (j?.cancelled == true) throw LocalOps.Cancelled()
                             val f = safe(dest, e.name)
-                            if (e.isDirectory) f.mkdirs() else { f.parentFile?.mkdirs(); z.getInputStream(e).use { i -> f.outputStream().use { o -> i.copyTo(o) } } }
+                            if (e.isDirectory) f.mkdirs() else { j?.file(f.name); f.parentFile?.mkdirs(); z.getInputStream(e).use { i -> f.outputStream().use { o -> i.copyTo(o) } }; j?.bytes(maxOf(e.compressedSize, 0L)); j?.item() }
                         } }
                     }
                     null
@@ -626,26 +693,35 @@ object FmIo {
                 remote && src.src != to.src -> s(R.string.fm_err_unsupported)
                 else -> {
                     val d = q(to.path)
-                    failed(sh(if (isTar(l)) "tar xf ${q(path)} -C $d 2>&1" else "unzip -o ${q(path)} -d $d 2>&1", 20 * 60_000L))
+                    // оболочка о ходе не сообщает: растёт размер папки назначения, он и идёт в полоску
+                    val base = if (j == null) 0L else runCatching { duBytes(to.path) }.getOrDefault(0L)
+                    failed(watched(j, { maxOf(0L, duBytes(to.path) - base) }) { sh(if (isTar(l)) "tar xf ${q(path)} -C $d 2>&1" else "unzip -o ${q(path)} -d $d 2>&1", 20 * 60_000L) })
                 }
             }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { nice(e) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: LocalOps.Cancelled) { null } catch (e: Throwable) { nice(e) }
     }
 
-    /** Создание архива tar.gz (программы zip на телефоне нет). */
-    suspend fun makeTar(p: FmPane, names: List<String>, outName: String): String? = try {
+    /** Размер папки или файла на устройстве оболочкой (du -sk), байты; 0, если не прочитался. */
+    private suspend fun duBytes(path: String): Long =
+        (sh("du -sk ${q(path)} 2>/dev/null", 8_000).lines().firstNotNullOfOrNull { it.trim().split(' ', '\t').firstOrNull()?.toLongOrNull() } ?: 0L) * 1024L
+
+    /** Создание архива tar.gz (программы zip на телефоне нет). [j]: ход упаковки по прочитанным байтам источника и отмена. */
+    suspend fun makeTar(p: FmPane, names: List<String>, outName: String, j: OpProgress? = null): String? = try {
         when (p.src) {
-            "adb" -> failed(sh("tar czf ${q(join(p.path, outName))} -C ${q(p.path)} ${names.joinToString(" ") { q(it) }} 2>&1", 20 * 60_000L))
+            "adb" -> {
+                val out = join(p.path, outName)
+                failed(watched(j, { sh("stat -c %s ${q(out)} 2>/dev/null", 8_000).trim().toLongOrNull() ?: 0L }) { sh("tar czf ${q(out)} -C ${q(p.path)} ${names.joinToString(" ") { q(it) }} 2>&1", 20 * 60_000L) })
+            }
             "smb" -> unsupported()
             else -> withContext(Dispatchers.IO) {
                 GZIPOutputStream(File(join(p.path, outName)).outputStream().buffered()).use { o ->
-                    names.forEach { tarAdd(o, File(join(p.path, it)), it) }
+                    names.forEach { tarAdd(o, File(join(p.path, it)), it, j) }
                     o.write(ByteArray(1024))
                 }
                 null
             }
         }
-    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { nice(e) }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: LocalOps.Cancelled) { File(join(p.path, outName)).takeIf { p.src == "local" }?.delete(); null } catch (e: Throwable) { nice(e) }
 
     private fun safe(dest: File, name: String): File {
         val f = File(dest, name)
@@ -653,9 +729,9 @@ object FmIo {
         return f
     }
 
-    private fun tarIn(f: File): InputStream = f.inputStream().buffered().let { if (f.name.lowercase().let { n -> n.endsWith(".gz") || n.endsWith(".tgz") }) GZIPInputStream(it) else it }
+    private fun tarIn(f: File, j: OpProgress? = null): InputStream = Pump.CountIn(f.inputStream(), j).buffered().let { if (f.name.lowercase().let { n -> n.endsWith(".gz") || n.endsWith(".tgz") }) GZIPInputStream(it) else it }
 
-    private fun tarAdd(out: OutputStream, f: File, name: String) {
+    private fun tarAdd(out: OutputStream, f: File, name: String, j: OpProgress? = null) {
         val dir = f.isDirectory
         val full = if (dir) "$name/" else name
         val hdr = ByteArray(512)
@@ -684,9 +760,9 @@ object FmIo {
         val sum = hdr.sumOf { it.toInt() and 0xff }
         put(148, "%06o".format(sum), 6); hdr[154] = 0; hdr[155] = ' '.code.toByte()
         out.write(hdr)
-        if (dir) f.listFiles().orEmpty().sortedBy { it.name }.forEach { tarAdd(out, it, "$name/${it.name}") }
+        if (dir) f.listFiles().orEmpty().sortedBy { it.name }.forEach { tarAdd(out, it, "$name/${it.name}", j) }
         else {
-            f.inputStream().use { it.copyTo(out) }
+            f.inputStream().use { Pump.CountIn(it, j).copyTo(out) }
             val pad = (512 - (f.length() % 512)).toInt() % 512
             if (pad > 0) out.write(ByteArray(pad))
         }

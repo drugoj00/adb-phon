@@ -439,6 +439,31 @@ object Fm {
     }
 
     // ---------- загрузка ----------
+    /**
+     * Перечитать папку-приёмник везде, где она видна: обычный список, раскрытая папка дерева и дерево «домика» (там свой список, [FmRootCfg.kids]):
+     * без последнего на домашнем экране всё копирование стояло «Пусто».
+     */
+    private fun refreshDest(dst: FmPane) {
+        val path = dst.path.trimEnd('/')
+        panes.forEach { pp ->
+            if (pp.src == dst.src && !pp.loading) {
+                if (pp.path == dst.path) refreshItems(pp)
+                if (pp.kids.containsKey(path)) scope.launch { val l = runCatching { FmIo.list(pp, path) }.getOrNull(); if (l != null && pp.kids.containsKey(path) && pp.kids[path] != l) pp.kids[path] = l }
+            }
+        }
+        val key = when (dst.src) { "local" -> "L|$path"; "adb" -> "D|$path"; else -> null }
+        if (key != null && FmRootCfg.kids[key] != null) scope.launch { runCatching { FmRootCfg.loadKids(key, NetStore.list(sctx)) } }
+    }
+
+    /** Тихо перечитать список текущей папки: только записи списка, без сброса отметок, дерева и истории. Для просмотра хода копирования. */
+    private fun refreshItems(p: FmPane) {
+        val path = p.path; val src = p.src; val gen = p.loadGen
+        scope.launch {
+            val list = try { FmIo.list(p, path) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { return@launch }
+            if (p.path == path && p.src == src && p.loadGen == gen && !p.loading && list.size != p.items.size) p.items = list
+        }
+    }
+
     fun load(p: FmPane, path: String = p.path, remember: Boolean = true, pick: String? = null, mark: Boolean = true) {
         if (!atTrashRoot(p, path)) p.cloudView = "drive"
         p.parked = null; p.parkedErr = null
@@ -1435,7 +1460,7 @@ object Fm {
             var t = 0L
             for (n in list) {
                 val item = src.items.firstOrNull { it.name == n }
-                t += if (src.src == "local") LocalOps.size(java.io.File(join(src.path, n))) else if (srcArc != null) srcArc.sizeOf(join(src.path, n)) else if (item != null && !item.isDir) item.size else if (item != null) { val s = rsize(join(src.path, n)); if (s < 0) return@total -1L; s } else {
+                t += if (src.src == "local") { val pth = join(src.path, n); if (SafAccess.needs(pth)) { val sz = SafAccess.treeStats(pth).first; if (sz < 0) return@total -1L; sz } else LocalOps.size(java.io.File(pth)) } else if (srcArc != null) srcArc.sizeOf(join(src.path, n)) else if (item != null && !item.isDir) item.size else if (item != null) { val s = rsize(join(src.path, n)); if (s < 0) return@total -1L; s } else {
                     // 03.12.2026: источник открыт деревом «Источники» (списка панели нет): размер берётся у самой записи, иначе полоска не знала объёма
                     val nd = try { st.stat(join(src.path, n)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { null }
                     if (nd == null) return@total -1L
@@ -1444,7 +1469,7 @@ object Fm {
             }
             t
         }
-        val fcount: suspend () -> Int = { if (src.src == "local") list.sumOf { LocalOps.fileCount(java.io.File(join(src.path, it))) } else -1 }
+        val fcount: suspend () -> Int = { if (src.src == "local") list.sumOf { val pth = join(src.path, it); if (SafAccess.needs(pth)) SafAccess.treeStats(pth).second.coerceAtLeast(0) else LocalOps.fileCount(java.io.File(pth)) } else -1 }
         val dstArc = (dst.smb as? ArchiveFs)?.takeIf { dst.src == "smb" }
         if (dstArc != null && src.src == "local") {
             // много файлов в архив: одна перезапись архива, а не по одной на файл
@@ -1453,10 +1478,15 @@ object Fm {
                 catch (e: Throwable) { if (e is LocalOps.Cancelled) null else FmIo.nice(e) }
             }
         } else {
-            runJob(str(if (move) R.string.fm_moving else R.string.fm_copying), list, true, total, fcount) { j, n ->
-                val o = byFrom.getValue(n)
-                FmIo.copyMove(src, dst, o.from, o.isDir, move, j, o.to, o.deleteFirst)
-            }
+            // 08.12.2026 (владелец: «файлы появились все сразу, когда скопировалось»): пока идёт копирование, список папки-приёмника
+            // обновляется раз в 3 секунды (отметки, раскрытые папки и положение списка не сбрасываются), готовые файлы видны сразу
+            val live = scope.launch { while (true) { delay(3000); refreshDest(dst) } }
+            try {
+                runJob(str(if (move) R.string.fm_moving else R.string.fm_copying), list, true, total, fcount) { j, n ->
+                    val o = byFrom.getValue(n)
+                    FmIo.copyMove(src, dst, o.from, o.isDir, move, j, o.to, o.deleteFirst)
+                }
+            } finally { live.cancel(); refreshDest(dst) }
         }
         if (move) for (m in plan.merged) FmIo.pruneEmpty(src, join(src.path, m))
         // обновить все панели, которые показывают папку-приёмник или папку-источник
@@ -2039,7 +2069,7 @@ object Fm {
     }
 
     fun extract(p: FmPane, name: String, to: FmPane) = scope.launch {
-        runJob(str(R.string.fm_extracting), listOf(name)) { FmIo.extract(p, name, to) }
+        runJob(str(R.string.fm_extracting), listOf(name), true, { if (p.src == "local") java.io.File(join(p.path, name)).length() else -1L }) { j, _ -> FmIo.extract(p, name, to, j) }
         load(to, remember = false)
     }
 
@@ -2139,7 +2169,7 @@ object Fm {
     fun makeArchive(p: FmPane, names: List<String>, outName: String) = scope.launch {
         unmark(p, names)
         val out = if (outName.endsWith(".tar.gz") || outName.endsWith(".tgz")) outName else "$outName.tar.gz"
-        runJob(str(R.string.fm_packing), listOf(out)) { FmIo.makeTar(p, names, out) }
+        runJob(str(R.string.fm_packing), listOf(out), true, { if (p.src == "local") names.sumOf { LocalOps.size(java.io.File(join(p.path, it))) } else -1L }) { j, _ -> FmIo.makeTar(p, names, out, j) }
         load(p, remember = false, pick = out, mark = false)
     }
 
