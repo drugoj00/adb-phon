@@ -508,7 +508,7 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
                 val rv = RecyclerView(c)
                 rv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS   // 02.12.2026: у списков автозаполнение Google на приставке стоило до 50 мс на кадр раскрытия папки
                 bindTreeOwners(rv)
-                rv.layoutManager = LinearLayoutManager(c); rv.itemAnimator = null; rv.setItemViewCacheSize(0); rv.clipToPadding = false; rv.clipChildren = false; rv.isFocusable = false
+                rv.layoutManager = SafeListLayoutManager(c); rv.itemAnimator = null; rv.setItemViewCacheSize(0); rv.clipToPadding = false; rv.clipChildren = false; rv.isFocusable = false
                 rv.overScrollMode = View.OVER_SCROLL_NEVER; rv.adapter = adapter
                 rv.recycledViewPool.setMaxRecycledViews(0, 40); rv.recycledViewPool.setMaxRecycledViews(1, 10)
                 rv.addItemDecoration(object : RecyclerView.ItemDecoration() { override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) { outRect.bottom = paneSpacing } })

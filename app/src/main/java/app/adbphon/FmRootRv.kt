@@ -167,6 +167,11 @@ internal class ShadowDecor : RecyclerView.ItemDecoration() {
 internal fun newRowAnimator(): RecyclerView.ItemAnimator = androidx.recyclerview.widget.DefaultItemAnimator().apply {
     supportsChangeAnimations = false; addDuration = 130; removeDuration = 100; moveDuration = 130
 }
+/** 08.12.2026: без «предсказывающих» анимаций. С ними после удаления нескольких строк программа иногда вылетала (IndexOutOfBoundsException: Inconsistency detected, Invalid item position (offset:-1)). Обычные анимации строк остаются. */
+internal class SafeListLayoutManager(c: android.content.Context) : LinearLayoutManager(c) {
+    override fun supportsPredictiveItemAnimations() = false
+}
+
 internal fun pickRowAnimator(rv: RecyclerView, anim: RecyclerView.ItemAnimator, start: Int, rem: Int, ins: Int) {
     val want = if (start > 0 && minOf(rem, ins) <= 1 && rem + ins in 1..80) anim else null
     if (rv.itemAnimator !== want) rv.itemAnimator = want
@@ -937,7 +942,7 @@ internal fun FmRootRvList(p: FmPane, model: RootModel, tv: Boolean, st: RvState,
                 val rv = RecyclerView(c)
                 rv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS   // 02.12.2026: у списков автозаполнение Google на приставке стоило до 50 мс на кадр раскрытия папки
                 bindTreeOwners(rv)
-                rv.layoutManager = LinearLayoutManager(c)
+                rv.layoutManager = SafeListLayoutManager(c)
                 rv.itemAnimator = null
                 rv.setItemViewCacheSize(0)
                 rv.clipToPadding = false; rv.clipChildren = false
