@@ -16,11 +16,17 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 33.0.** [ADB-phon-33.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 34.0.** [ADB-phon-34.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `b6c11b7e4f813ee05f5809062621a49a6ded5ad1ef19873c784903d82d00ad29`
+SHA-256: `9d7d0162f3229f89fbe7d1ef8f65418dbfdab2a590fedc21be1913cf5a737f93`
 
-## What's new in 33.0
+## What's new in 34.0
+
+Fixed:
+
+- The app could crash when deleting several files
+
+## What was new in 33.0
 
 Fixed:
 
@@ -28,12 +34,6 @@ Fixed:
 - Copying from and to a memory card: the progress bar knows the total size
 - Files appear in the destination folder as they are copied, not all at once at the end
 - Copy speed and remaining time are now calculated correctly
-
-## What was new in 32.0
-
-A folder color or icon can now be applied to all subfolders: checkbox in the “Folder color” window
-
-Fixed: with a custom blue, purple or red app color, the “System color” selection background no longer turns dark
 
 ## What was new in 27.0
 
@@ -113,7 +113,7 @@ Fixed: with a custom blue, purple or red app color, the “System color” selec
 
 ## Quick start
 
-1. Download ADB-phon-33.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-34.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
