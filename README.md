@@ -16,19 +16,24 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 32.0.** [ADB-phon-32.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 33.0.** [ADB-phon-33.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `9e402c61facb489481fa25951fa6c092309f9d14a48154df55051539018181c5`
+SHA-256: `b6c11b7e4f813ee05f5809062621a49a6ded5ad1ef19873c784903d82d00ad29`
 
-## What's new in 32.0
+## What's new in 33.0
+
+Fixed:
+
+- Copying to a memory card over ADB, to another ADB device, to the cloud, unpacking and packing: the progress bar moves instead of sitting at zero until the end
+- Copying from and to a memory card: the progress bar knows the total size
+- Files appear in the destination folder as they are copied, not all at once at the end
+- Copy speed and remaining time are now calculated correctly
+
+## What was new in 32.0
 
 A folder color or icon can now be applied to all subfolders: checkbox in the “Folder color” window
 
 Fixed: with a custom blue, purple or red app color, the “System color” selection background no longer turns dark
-
-## What was new in 31.0
-
-On Android 12 and newer, everywhere you pick your own color (folders, panels, bars, marks, the terminal window) there is a “System color” option: the color comes from the phone wallpaper and changes with it
 
 ## What was new in 27.0
 
@@ -108,7 +113,7 @@ On Android 12 and newer, everywhere you pick your own color (folders, panels, ba
 
 ## Quick start
 
-1. Download ADB-phon-32.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-33.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
