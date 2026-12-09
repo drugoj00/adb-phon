@@ -16,21 +16,21 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 35.0.** [ADB-phon-35.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 36.0.** [ADB-phon-36.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `a755ac00019db940d57f243155b89bae820d4735f3a078b04b4366007af68864`
+SHA-256: `5e1d37cc70c082091cdd09e66870573b947b923c2b2ee8ff9c723e95903e1b72`
 
-## What's new in 35.0
+## What's new in 36.0
+
+Fixed:
+
+- The "Refresh" button in the root now also refreshes the phone memory amount; before, it changed only after restarting the app
+
+## What was new in 35.0
 
 Fixed:
 
 - The "File already exists" window is easier to read: bigger buttons, the "Keep both" label is no longer cut off, dates and sizes are larger and brighter, columns are no longer cut off with a large system font
-
-## What was new in 34.0
-
-Fixed:
-
-- The app could crash when deleting several files
 
 ## What was new in 27.0
 
@@ -110,7 +110,7 @@ Fixed:
 
 ## Quick start
 
-1. Download ADB-phon-35.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-36.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
