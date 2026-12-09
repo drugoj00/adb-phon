@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** Проверка совпадений при копировании: верхний уровень, вложенные файлы, регистр (FAT и ext4), слияние папок, планы по решениям. */
 class ClashLogicTest {
-    /** Фальшивое дерево: ключи — полные пути; [ci]: имена без учёта регистра (FAT/exFAT), иначе с учётом (ext4). */
+    /** Фальшивое дерево: ключи - полные пути; [ci]: имена без учёта регистра (FAT/exFAT), иначе с учётом (ext4). */
     class Fake(files: Map<String, CNode>, val ci: Boolean = false) : CTree {
         private val m = files.mapKeys { if (ci) it.key.lowercase() else it.key }
         private fun k(p: String) = (if (ci) p.lowercase() else p).trimEnd('/')
@@ -38,7 +38,7 @@ class ClashLogicTest {
 
     @Test fun caseSensitiveAndInsensitive() {
         val src = Fake(mapOf("/s/Photo.JPG" to f()))
-        // ext4: Photo.JPG и photo.jpg — разные файлы
+        // ext4: Photo.JPG и photo.jpg - разные файлы
         assertTrue(run { ClashLogic.scan(src, "/s", Fake(mapOf("/d/photo.jpg" to f()), ci = false), "/d", listOf("Photo.JPG")) }.top.isEmpty())
         // FAT/exFAT: это один и тот же файл
         assertEquals(1, run { ClashLogic.scan(src, "/s", Fake(mapOf("/d/photo.jpg" to f()), ci = true), "/d", listOf("Photo.JPG")) }.top.size)

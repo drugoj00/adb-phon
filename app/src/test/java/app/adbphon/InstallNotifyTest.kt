@@ -55,7 +55,7 @@ class InstallNotifyTest {
     }
 
     @Test fun throttleInsideTransfer() {
-        assertTrue(InstallNotify.shouldPost(null, -1, 0, St.TRANSFER, 0, 1000))                 // первое — сразу
+        assertTrue(InstallNotify.shouldPost(null, -1, 0, St.TRANSFER, 0, 1000))                 // первое - сразу
         assertFalse(InstallNotify.shouldPost(St.TRANSFER, 10, 1000, St.TRANSFER, 11, 1200))     // рано (200 мс)
         assertTrue(InstallNotify.shouldPost(St.TRANSFER, 10, 1000, St.TRANSFER, 11, 1400))      // можно (400 мс и +1 %)
         assertFalse(InstallNotify.shouldPost(St.TRANSFER, 10, 1000, St.TRANSFER, 10, 5000))     // процент тот же
@@ -73,7 +73,7 @@ class InstallNotifyTest {
         assertTrue(InstallNotify.timeoutMs(St.FAIL) <= 60_000L)        // после ошибки уведомление не залипает
         assertTrue(InstallNotify.timeoutMs(St.WAIT) >= 60_000L)
         val a = InstallNotify.notifId("pkg|1|10")
-        assertEquals(a, InstallNotify.notifId("pkg|1|10"))              // тот же ключ — то же уведомление
+        assertEquals(a, InstallNotify.notifId("pkg|1|10"))              // тот же ключ - то же уведомление
         assertTrue(a in 7000..7999)
         assertTrue(InstallNotify.notifId(Int.MIN_VALUE.toString()) in 7000..7999)
     }
