@@ -133,7 +133,7 @@ object AppBackup {
     /** Ключи настроек, которые попадут в копию (для проверки полноты): все, кроме исключений. */
     fun includedKeys(ctx: Context): Set<String> = prefsNames(ctx).flatMap { n -> ctx.getSharedPreferences(n, Context.MODE_PRIVATE).all.keys.map { "$n:$it" } }.filter { it !in EXCLUDE_KEYS }.toSet()
 
-    /** Содержимое копии в JSON. [secrets] — класть ли пароли, ключи и токены. */
+    /** Содержимое копии в JSON. [secrets] - класть ли пароли, ключи и токены. */
     fun collect(ctx: Context, secrets: Boolean): JSONObject {
         val root = JSONObject().put("app", "ADB-phon").put("format", FORMAT).put("created", System.currentTimeMillis())
             .put("appVersion", runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrDefault("")).put("secrets", secrets)

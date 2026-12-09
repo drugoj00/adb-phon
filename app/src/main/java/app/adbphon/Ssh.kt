@@ -19,7 +19,7 @@ class SshEntry(val name: String, val isDir: Boolean, val size: Long, val mtime: 
 
 /**
  * Подключение к компьютеру или серверу по SSH (Linux, macOS, Windows с SSH-сервером): команды и файлы (SFTP).
- * Ключ сервера запоминается при первом подключении; если потом он изменился — подключение отклоняется (защита от подмены).
+ * Ключ сервера запоминается при первом подключении; если потом он изменился - подключение отклоняется (защита от подмены).
  */
 object Ssh {
     @Volatile private var session: Session? = null
@@ -59,7 +59,7 @@ object Ssh {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("hk_" + hostId(host, port)).remove("hk_$host").apply()
     }
 
-    /** Вход по паролю или по ключу: [key] — содержимое файла закрытого ключа (хранится только в памяти на время сеанса), [password] тогда служит парольной фразой ключа. */
+    /** Вход по паролю или по ключу: [key] - содержимое файла закрытого ключа (хранится только в памяти на время сеанса), [password] тогда служит парольной фразой ключа. */
     suspend fun connect(ctx: Context, host: String, port: Int, user: String, password: String, key: ByteArray? = null): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             disconnectNow()

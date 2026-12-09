@@ -211,7 +211,7 @@ private val Dark = darkColorScheme(
     onSecondaryContainer = Color.White,
     primaryContainer = Color(0xFF0F766E),
     onPrimaryContainer = Color.White,
-    // 26.11.2026 (4PDA wad72): в тёмной теме всплывающие сообщения (Snackbar, подсказки) были светлыми (inverseSurface у darkColorScheme светлый)
+    // 26.11.2026: в тёмной теме всплывающие сообщения (Snackbar, подсказки) были светлыми (inverseSurface у darkColorScheme светлый)
     inverseSurface = Color(0xFF2B2B38),
     inverseOnSurface = Color(0xFFE5E7EB),
     inversePrimary = Color(0xFF5EEAD4),
@@ -326,7 +326,7 @@ object AppColors {
     fun resetColor(ctx: Context) { hue = -1f; accent = 0; sp(ctx).edit().putFloat("col_hue", -1f).putInt("col_accent", 0).apply() }
 
     /**
-     * 26.11.2026 (4PDA wad72): фон окон и меню берёт оттенок выбранного основного цвета. Раньше при своём цвете окна оставались с бирюзовым
+     * 26.11.2026: фон окон и меню берёт оттенок выбранного основного цвета. Раньше при своём цвете окна оставались с бирюзовым
      * оттенком (surfaceTint не менялся вместе с primary), а в схемах без surfaceContainer* Material подставлял сиреневый.
      */
     private fun tinted(s: androidx.compose.material3.ColorScheme, dark: Boolean): androidx.compose.material3.ColorScheme {
@@ -382,8 +382,8 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
     CompositionLocalProvider(LocalContext provides uiCtx, LocalLangCode provides vm.lang, androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens0.density * AppScale.densMul(), dens0.fontScale * AppScale.fontMul())) {
     ImeGateHost {
     // 18.11.2026 (владелица: «окна на телефоне сильно скруглены, а на приставке норм»): дефолтная форма Material3 для диалогов
-    // (AlertDialogDefaults.shape = shapes.extraLarge = 28dp) нигде в проекте не переопределялась — на маленьком телефонном диалоге
-    // такой большой радиус выглядит «пузырём»; единая, менее крупная форма — одной правкой на все диалоги через LAlertDialog.
+    // (AlertDialogDefaults.shape = shapes.extraLarge = 28dp) нигде в проекте не переопределялась - на маленьком телефонном диалоге
+    // такой большой радиус выглядит «пузырём»; единая, менее крупная форма - одной правкой на все диалоги через LAlertDialog.
     MaterialTheme(colorScheme = AppColors.scheme(dark, baseCtx), shapes = androidx.compose.material3.Shapes(large = RoundedCornerShape(14.dp), extraLarge = RoundedCornerShape(16.dp))) {
     ClickSoundHost {
         Surface(Modifier.fillMaxSize().imeGateKeys(), color = MaterialTheme.colorScheme.background) {
@@ -554,7 +554,7 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                                                 if (i != items.lastIndex) Text(name, Modifier.padding(start = 6.dp), fontSize = (13f / (AppScale.fontMul() * AppScale.densMul())).sp, maxLines = 1, color = col, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                                             }
                                         } else {
-                                            // портрет телефона: значок и подпись у всех вкладок (и у «Опций») на одной линии; выбранная вкладка — акцентная таблетка вокруг значка и подписи, без полоски у края панели
+                                            // портрет телефона: значок и подпись у всех вкладок (и у «Опций») на одной линии; выбранная вкладка - акцентная таблетка вокруг значка и подписи, без полоски у края панели
                                             if (i == items.lastIndex) {
                                                 // шестерёнка без подписи: значок на 25 % крупнее, строго по центру кнопки той же высоты, что у остальных вкладок
                                                 // ось шестерёнки совпадает с осью правой колонки кнопок «Файлов» (если колонка справа): сдвиг считается от ширины ячейки и общих размеров колонки
@@ -631,10 +631,10 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                     Spacer(Modifier.height(4.dp))
                     if (vm.busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) }   // 20.11.2026: без бегущей полоски
                     // 18.11.2026 (владелица, тот же «переезд», что понравился у панелей «Файлов»): переключение главных вкладок
-                    // раньше было мгновенной подменой без всякой анимации — теперь тот же сильный слайд. На приставке короче и
+                    // раньше было мгновенной подменой без всякой анимации - теперь тот же сильный слайд. На приставке короче и
                     // легче (меньше длительность, меньше сдвиг), чтобы не грузить слабое железо: экран там и так тяжелее телефонного.
                     // 18.11.2026 (владелица, на x96-2 «никакие эффекты не работают»): обычный AnimatedContent слушает системную
-                    // настройку «Масштаб анимации» (на этой приставке урезана сильнее, чем на телефоне — 0.25/0/0) — переход
+                    // настройку «Масштаб анимации» (на этой приставке урезана сильнее, чем на телефоне - 0.25/0/0) - переход
                     // доигрывал почти мгновенно. Заменено на свой Animatable с withContext(FmFullMotion), как у панелей «Файлов»:
                     // всегда полная скорость независимо от системной настройки, с общим выключателем «Анимация переходов».
                     val screenKey = if (showSettings) 99 else tab
@@ -716,7 +716,7 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                 }
             }
         }
-        // 01.12.2026 (4PDA wad72, пост 146291533): кнопка поворота вызывается внутри темы программы (до темы бралась стандартная светлая схема).
+        // 01.12.2026: кнопка поворота вызывается внутри темы программы (до темы бралась стандартная светлая схема).
         // Стоит после Surface: рисуется поверх экрана, но в том же окне, иначе «ОК» пульта и Enter до неё не доходят.
         FullRotateButton(fullNow && baseCtx is ComponentActivity)
         }
@@ -932,7 +932,7 @@ fun FoundRow(vm: MainViewModel, f: Found, onStar: (Found) -> Unit) {
     }
 }
 
-/** Подключённое устройство в списке: фон цвета заголовка статуса (основной цвет темы), текст — контрастный цвет на нём. */
+/** Подключённое устройство в списке: фон цвета заголовка статуса (основной цвет темы), текст - контрастный цвет на нём. */
 private fun Modifier.connectedRowStyle(dark: Boolean): Modifier = this
 
 /** 02.12.2026 (код 107): пульт. На строке устройства (в фокусе сама строка, не её кнопка) клавиша «Меню» или долгое «ОК» открывает то же меню, что долгое нажатие пальцем; обычное короткое «ОК» работает как раньше, а нажатие после долгого «ОК» не подключает устройство (флаг state[0]). state[1]: в фокусе сама строка. */

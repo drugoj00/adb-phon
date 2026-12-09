@@ -405,7 +405,7 @@ class CallListenService : Service() {
         super.onDestroy()
     }
 
-    /** Поток ntfy.sh: соединение держится открытым, сообщение приходит сразу (не раз в 20 секунд). При обрыве — повтор с паузой. */
+    /** Поток ntfy.sh: соединение держится открытым, сообщение приходит сразу (не раз в 20 секунд). При обрыве - повтор с паузой. */
     private fun stream() {
         val app = applicationContext
         val sp = app.getSharedPreferences("invites", MODE_PRIVATE)

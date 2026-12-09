@@ -21,7 +21,7 @@ object OverlayLaunch {
         return start(ctx)
     }
 
-    /** true — оверлей запущен; false — открыт экран разрешения. */
+    /** true - оверлей запущен; false - открыт экран разрешения. */
     fun start(ctx: Context): Boolean {
         if (!Settings.canDrawOverlays(ctx) && PermFlow.findActivity(ctx) != null) {
             // из самого приложения: пояснение → страница разрешения → после выдачи вернуться сами и запустить оверлей

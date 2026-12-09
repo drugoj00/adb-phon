@@ -219,7 +219,7 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         CloudTestHook.fakeErr?.let { throw CloudErr.fromText(ctx, it, type) }   // 10.0: стенд, подмена текста ошибки движка
         val lock = locks.getOrPut(remote) { kotlinx.coroutines.sync.Mutex() }
         // один запрос к облаку за раз: MEGA при параллельных входах отвечает пустым ответом («unexpected end of JSON input»)
-        // 12.0 (fix): без --no-modtime — иначе у файлов нет даты и сортировка «по дате» в облаках не действует
+        // 12.0 (fix): без --no-modtime - иначе у файлов нет даты и сортировка «по дате» в облаках не действует
         // 26.11.2026: при включённой настройке «движок в фоне» список берётся у постоянной службы (без нового запуска и входа), иначе прежним способом
         var r: Rclone.Result = lock.withLock { CloudDaemon.list(ctx, remote, path) ?: Rclone.run(ctx, listOf("lsjson", spec(path), "--no-mimetype") + Rclone.common, 150_000) }
         // лимит общего ключа и временные сбои облака бывают кратковременными: до трёх повторов с паузой, затем понятная ошибка
@@ -231,7 +231,7 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         // корзина программы лежит в корне облака и в обычных списках не показывается
         val out = (0 until a.length()).map { a.getJSONObject(it) }.filter { o -> !(base.isEmpty() && o.getString("Name") == CloudTrash.DIR) }.map { o ->
             val n = o.getString("Name"); val dir = o.optBoolean("IsDir")
-            // ModTime у rclone — ISO 8601 («2026-11-16T10:30:00.123Z»); у части облаков для папок его нет
+            // ModTime у rclone - ISO 8601 («2026-11-16T10:30:00.123Z»); у части облаков для папок его нет
             FsEntry(n, "$base/$n", dir, if (dir) 0 else o.optLong("Size", 0).coerceAtLeast(0), FmDates.ofMillis(FmDates.httpMillis(o.optString("ModTime", ""))))
         }.sortedWith(compareByDescending<FsEntry> { it.isDir }.thenBy { it.name.lowercase() })
         withContext(Dispatchers.IO) { CloudListCache.put(ctx, remote, path, out) }
@@ -321,7 +321,7 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         } finally { f.delete() }
     }
 
-    /** Загрузка из телефона в облако: файл — copyto, папка — copy её содержимого в папку назначения (создаётся). Существующие файлы перезаписываются. */
+    /** Загрузка из телефона в облако: файл - copyto, папка - copy её содержимого в папку назначения (создаётся). Существующие файлы перезаписываются. */
     suspend fun upload(src: File, destPath: String, isDir: Boolean) = upload(src, destPath, isDir, null)
 
     /**

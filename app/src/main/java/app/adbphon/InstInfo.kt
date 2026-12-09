@@ -140,7 +140,7 @@ class InstRun {
     var phase: Int
         get() = phaseState
         set(v) {
-            // 03.12.2026: время входа в этап «установка системой» для плавного доползания шкалы с 90% (wad72: «стоит на 90-95%»)
+            // 03.12.2026: время входа в этап «установка системой» для плавного доползания шкалы с 90%
             if ((v == 2 || v == 4) && !(phaseState == 2 || phaseState == 4)) stageAt = android.os.SystemClock.elapsedRealtime()
             phaseState = v
         }
@@ -200,7 +200,7 @@ private fun sigShort(set: Set<String>): String = if (set.isEmpty()) "-" else set
 @Composable
 private fun CmpRow(caption: String, cur: String, new: String, changed: Boolean, newCol: Color, onClick: (() -> Unit)? = null) {
     val t = LocalTh.current
-    // 12.0 (владелица, окно «Установка»): текст крупнее (11 -> 13sp), но строки плотнее — явный lineHeight вместо унаследованного
+    // 12.0 (владелица, окно «Установка»): текст крупнее (11 -> 13sp), но строки плотнее - явный lineHeight вместо унаследованного
     // от диалога (там ~20sp на 11sp шрифт, отсюда и был лишний пустой зазор между строками при мелком тексте).
     Row(Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
         Text(caption, color = t.hint, fontSize = 13.sp, lineHeight = 15.sp, modifier = Modifier.weight(1.2f))

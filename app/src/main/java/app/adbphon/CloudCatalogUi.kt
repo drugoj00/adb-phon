@@ -194,7 +194,7 @@ fun CloudFormDlg(entry: CEntry, close: () -> Unit) {
     )
 }
 
-/** Имя настройки облака — секрет (пароль, секретный ключ доступа, токен, парольная фраза): поле скрыто, справа глазик. */
+/** Имя настройки облака - секрет (пароль, секретный ключ доступа, токен, парольная фраза): поле скрыто, справа глазик. */
 private fun secretOptName(n: String): Boolean = n == "key" || Regex("(?i)(pass|secret|token|api_?key|private_key|key_pem|passphrase)").containsMatchIn(n)
 
 private val COMMON = setOf("user", "pass", "password", "url", "host", "email", "username", "access_key_id", "secret_access_key", "region", "endpoint", "provider", "account", "key")

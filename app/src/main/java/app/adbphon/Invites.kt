@@ -422,7 +422,7 @@ object TsInstall {
  */
 object TsLogin {
     @Volatile var wanted = false
-    /** Результат последнего входа: «ok» (Tailscale показал Connected), «badkey» (приложение отвергло ключ), пусто — ещё идёт. */
+    /** Результат последнего входа: «ok» (Tailscale показал Connected), «badkey» (приложение отвергло ключ), пусто - ещё идёт. */
     @Volatile var result = ""
     /** Системное «Назад» (его задаёт служба спецвозможностей): нужно, чтобы закрыть браузер, который Tailscale открывает для обычного входа. */
     @Volatile var back: (() -> Unit)? = null

@@ -55,7 +55,7 @@ private val PILL_TEXT_SHAPE = androidx.compose.foundation.shape.CircleShape
  * [InstallService] ведёт состояние, [SilentInstallActivity] его показывает: что ставится (название, установлено → новая с кодами, размер), способ, ход, итог или причина.
  */
 object SilentInstallState {
-    /** 0 подготовка, 1 идёт установка, 2 установлено, 3 не установлено (текст — причина), 4 отменено. */
+    /** 0 подготовка, 1 идёт установка, 2 установлено, 3 не установлено (текст - причина), 4 отменено. */
     class Data(
         val stage: Int, val caller: String, val label: String, val pkg: String, val info: String, val method: String,
         val pct: Int, val text: String, val icon: ImageBitmap?, val newName: String = "", val newCode: Long = 0L,

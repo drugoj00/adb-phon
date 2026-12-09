@@ -270,7 +270,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Сторона окна для пальца во вкладках «Касание» и «Мышь»: справа (по умолчанию) или слева. */
     var padRight by mutableStateOf(true)
 
-    /** «Воздух»: true — касание включает до следующего касания, false — работает, пока держишь кнопку. */
+    /** «Воздух»: true - касание включает до следующего касания, false - работает, пока держишь кнопку. */
     var airToggle by mutableStateOf(true)
 
     fun changeAirToggle(v: Boolean) {
@@ -398,7 +398,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Команда ввода (кнопка, касание, свайп): если устройство ответило ошибкой — показываем причину, а не молчим. */
+    /** Команда ввода (кнопка, касание, свайп): если устройство ответило ошибкой - показываем причину, а не молчим. */
     private fun sendInput(cmd: String) {
         viewModelScope.launch {
             val out = runCatching { Adb.shell(cmd + " 2>&1") }.getOrElse { it.message ?: it.javaClass.simpleName }.trim()
@@ -1001,7 +1001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var versionsOpen by mutableStateOf(false)
     var localVersions by mutableStateOf<List<Ver>>(emptyList())
     var githubVersions by mutableStateOf<List<Ver>>(emptyList())
-    var githubState by mutableStateOf("") // "" — не загружали, "loading", "ok", "error"
+    var githubState by mutableStateOf("") // "" - не загружали, "loading", "ok", "error"
     val appVersion: String get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
 
     fun closeVersions() { versionsOpen = false }
@@ -1077,7 +1077,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- резервная копия настроек ----------
 
     var backupFolder by mutableStateOf<Uri?>(SettingsBackup.folder(getApplication<Application>().applicationContext))
-    var backupItems by mutableStateOf<List<SettingsBackup.Item>?>(null) // null — окно восстановления закрыто
+    var backupItems by mutableStateOf<List<SettingsBackup.Item>?>(null) // null - окно восстановления закрыто
 
     fun chooseBackupFolder(uri: Uri) {
         runCatching { SettingsBackup.setFolder(ctx, uri) }

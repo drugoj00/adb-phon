@@ -287,7 +287,7 @@ class PcFs(private val host: String, private val port: Int, private val name: St
 
 // ---------- окна: добавить компьютер, экран ----------
 
-/** «Добавить компьютер»: название, адрес в Tailscale, код программы ПК. Для уже сохранённого — правка. */
+/** «Добавить компьютер»: название, адрес в Tailscale, код программы ПК. Для уже сохранённого - правка. */
 @Composable
 fun PcAddDialog(edit: PcHost?, close: () -> Unit) {
     val ctx = LocalContext.current

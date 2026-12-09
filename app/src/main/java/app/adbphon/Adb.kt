@@ -37,7 +37,7 @@ object Adb {
     /** Пользователь сам отключился: сами к root не возвращаемся, пока он не нажмёт «Подключить через root». */
     @Volatile var rootSuppressed = false
     /** Пользователь сам отключил устройство: фоновое автоподключение молчит, пока он не подключит что-либо вручную. */
-    /** Адрес устройства, к которому подключены сейчас ("" — этот телефон). Нужен, чтобы фоновое обновление не принимало чужое устройство за этот телефон. */
+    /** Адрес устройства, к которому подключены сейчас ("" - этот телефон). Нужен, чтобы фоновое обновление не принимало чужое устройство за этот телефон. */
     @Volatile var currentHost = ""
     @Volatile var autoOff = false
         set(v) {
@@ -293,7 +293,7 @@ object Adb {
         return "$flags --user $u"
     }
 
-    /** Для полосы установки: сколько байт APK уже передано в текущем вызове установки (null — не считается). */
+    /** Для полосы установки: сколько байт APK уже передано в текущем вызове установки (null - не считается). */
     @Volatile var onInstallBytes: ((Long) -> Unit)? = null
 
     private class CountIn(val src: InputStream, val acc: java.util.concurrent.atomic.AtomicLong, val cb: (Long) -> Unit) : InputStream() {
@@ -550,7 +550,7 @@ object Adb {
             helperTouch = line.contains("touch=1")
             helperKeys = line.contains("key=1")
             if (!line.startsWith("ready")) {
-                // старый помощник без строки «ready» или медленный запуск: считаем, что мышь есть, касание и клавиши — нет
+                // старый помощник без строки «ready» или медленный запуск: считаем, что мышь есть, касание и клавиши - нет
                 helperMouse = !keysOnly
                 helperTouch = false
                 helperKeys = false

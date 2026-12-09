@@ -77,7 +77,7 @@ object AppBackups {
 
     private fun versionCode(pi: android.content.pm.PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
 
-    /** Установленная версия: название и код; null — не установлено. */
+    /** Установленная версия: название и код; null - не установлено. */
     fun installedVersion(ctx: Context, pkg: String): Pair<String, Long>? = runCatching {
         val pi = ctx.packageManager.getPackageInfo(pkg, 0)
         (pi.versionName ?: "?") to versionCode(pi)

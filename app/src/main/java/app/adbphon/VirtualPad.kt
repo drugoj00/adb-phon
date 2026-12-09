@@ -131,7 +131,7 @@ object VirtualPad {
         sock = s; last.fill(Int.MIN_VALUE); lastBtn = 0; true
     }.getOrDefault(false)
 
-    /** Закрыть связь; [kill] — ещё и убрать помощника вместе с виртуальным контроллером (пользователь закрыл оверлей). */
+    /** Закрыть связь; [kill] - ещё и убрать помощника вместе с виртуальным контроллером (пользователь закрыл оверлей). */
     fun stop(kill: Boolean) {
         val s = sock; sock = null
         val uhid = mode == "uhid"

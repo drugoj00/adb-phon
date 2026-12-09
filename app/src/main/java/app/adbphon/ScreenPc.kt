@@ -70,7 +70,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * подтверждение владельца ПК при первом подключении), кадры JPEG, мышь и клавиши в ответ. Описание: Программы\PhoneInWindowWithSound\ТОДО\экран_пк_протокол.md.
  */
 class ScreenPcClient(private val ctx: Context) {
-    /** 0 — не подключено, 1 — соединение или ожидание разрешения на ПК, 2 — идёт показ. */
+    /** 0 - не подключено, 1 - соединение или ожидание разрешения на ПК, 2 - идёт показ. */
     var state by mutableStateOf(0)
     var status by mutableStateOf("")
     var frame by mutableStateOf<ImageBitmap?>(null)
@@ -155,7 +155,7 @@ class ScreenPcClient(private val ctx: Context) {
 
     fun text(t: String) { if (t.isNotEmpty()) send('t', t.toByteArray(Charsets.UTF_8)) }
 
-    /** 0 — VPN нет, 1 — работает Tailscale (адрес 100.x), 2 — работает ТОЛЬКО другой VPN (Android допускает один VPN: Tailscale с ним не заработает). */
+    /** 0 - VPN нет, 1 - работает Tailscale (адрес 100.x), 2 - работает ТОЛЬКО другой VPN (Android допускает один VPN: Tailscale с ним не заработает). */
     fun vpnState(): Int = try {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val vpns = cm.allNetworks.filter { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }

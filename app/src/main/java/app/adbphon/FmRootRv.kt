@@ -549,7 +549,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         tri.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         setOnClickListener {
             val rr = r ?: return@setOnClickListener; val e = env0()
-            if (flipArrow(rr)) postDelayed({ rootRowClick(e.p, rr, e.ctx) { hostKeys.openMenu(this, rr) } }, 20)   // стрелка меняется сразу, тяжёлая перестройка списка — следующим кадром
+            if (flipArrow(rr)) postDelayed({ rootRowClick(e.p, rr, e.ctx) { hostKeys.openMenu(this, rr) } }, 20)   // стрелка меняется сразу, тяжёлая перестройка списка - следующим кадром
             else rootRowClick(e.p, rr, e.ctx) { hostKeys.openMenu(this, rr) }
         }
         setOnLongClickListener { val rr = r ?: return@setOnLongClickListener false; val e = env0(); Fm.active = e.p.id; e.p.rootSel = rr.key; hostKeys.openMenu(this, rr); true }
@@ -671,7 +671,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
             if (spinner == null) { spinner = android.widget.ProgressBar(context).also { content.addView(it, content.indexOfChild(iconImg)) } }
             spinner!!.visibility = VISIBLE; spinner!!.layoutParams = LinearLayout.LayoutParams(e.dp(14).toInt(), e.dp(14).toInt()).also { it.marginEnd = gap }
         } else spinner?.visibility = GONE
-        // значок: обычная папка и значок типа файла — готовая картинка; остальное (миниатюры, значки приложений, свои значки, значки групп) — Compose
+        // значок: обычная папка и значок типа файла - готовая картинка; остальное (миниатюры, значки приложений, свои значки, значки групп) - Compose
         val si = if (model.iconKey != null) (model.si ?: staticIcon(e, rr, model.open)) else null
         if (si != null) {
             val px = e.dp(if (tv) 32 else 28).toInt()

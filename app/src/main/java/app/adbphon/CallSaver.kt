@@ -102,7 +102,7 @@ class CallSaver(private val ctx: Context, private val saved: (String, String, St
         uri = null; file = null
     }
 
-    /** k: P — снимок (весь файл), V/A — первый или следующий кусок записи, E — запись закончена. */
+    /** k: P - снимок (весь файл), V/A - первый или следующий кусок записи, E - запись закончена. */
     fun onChunk(k: String, first: Boolean, ext0: String, peer: String, b64: String) {
         val ext = ext0.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "bin" }
         runCatching {

@@ -9,7 +9,7 @@ import java.io.File
 /** APK-файл из выбранной папки или из распакованного архива (тогда [file] задан). */
 data class ApkFile(
     val name: String, val uri: Uri, val size: Long, val file: File? = null,
-    /** Как получить файл, когда его ставят (для флешек по ADB и сетевых папок); null — файл уже есть. */
+    /** Как получить файл, когда его ставят (для флешек по ADB и сетевых папок); null - файл уже есть. */
     val fetch: (suspend () -> File)? = null,
     /** Пакет из нескольких частей (APKS, APKM, XAPK): все нужные части; ставятся одним набором. */
     val parts: List<File>? = null,

@@ -67,13 +67,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Экран Android-устройства (10.11.2026): просмотр и управление по ADB.
  * Основной путь: `screenrecord --output-format=h264 -` (поток H.264) и аппаратный декодер MediaCodec прямо на поверхность:
- * плавно (до 30–60 кадров/с, пока экран меняется), задержка ~0,2–0,5 с. Запасной путь, если screenrecord нет или он отказал
- * (часть приставок и новых версий Android): `screencap -p` по кругу, это 1–3 кадра/с, зато работает почти везде.
- * Ввод: касание, свайп, долгое нажатие, кнопки «Назад/Домой/Недавние», текст в любой раскладке (латиница — `input text`, остальное через вводный метод ADB-phon на устройстве).
+ * плавно (до 30-60 кадров/с, пока экран меняется), задержка ~0,2-0,5 с. Запасной путь, если screenrecord нет или он отказал
+ * (часть приставок и новых версий Android): `screencap -p` по кругу, это 1-3 кадра/с, зато работает почти везде.
+ * Ввод: касание, свайп, долгое нажатие, кнопки «Назад/Домой/Недавние», текст в любой раскладке (латиница - `input text`, остальное через вводный метод ADB-phon на устройстве).
  */
 class AndroidScreenClient(private val devAddrs: List<String>) {
     var status by mutableStateOf("")
-    /** 0 — выключено, 1 — подключение, 2 — идёт показ. */
+    /** 0 - выключено, 1 - подключение, 2 - идёт показ. */
     var state by mutableStateOf(0)
     var mode by mutableStateOf("")           // "h264" или "png"
     var frame by mutableStateOf<ImageBitmap?>(null)   // кадр запасного режима
@@ -84,11 +84,11 @@ class AndroidScreenClient(private val devAddrs: List<String>) {
     private var job: Job? = null
     private var link: AdbLink? = null
     private var input: AdbLink.Session? = null
-    /** Короткое сообщение под кнопками (ошибка набора текста и т. п.); пусто — нет. */
+    /** Короткое сообщение под кнопками (ошибка набора текста и т. п.); пусто - нет. */
     var note by mutableStateOf("")
     @Volatile private var physW = 0
     @Volatile private var physH = 0
-    /** Текущий поворот экрана устройства (0–3) по последнему опросу; -1 — неизвестен. Нужен для пересчёта касаний. */
+    /** Текущий поворот экрана устройства (0-3) по последнему опросу; -1 - неизвестен. Нужен для пересчёта касаний. */
     @Volatile private var curRot = -1
     /** Сколько раз экран перезапускался сам из-за поворота и сколько кадров показано (для проверки и журнала). */
     @Volatile var autoRestarts = 0
@@ -245,9 +245,9 @@ class AndroidScreenClient(private val devAddrs: List<String>) {
         else -> Triple(1280, 4_000_000, 2)
     }
 
-    /** Поворот экрана устройства (0–3); null — не удалось узнать (тогда считаем, что поворот не менялся). */
+    /** Поворот экрана устройства (0-3); null - не удалось узнать (тогда считаем, что поворот не менялся). */
     private suspend fun rotation(l: AdbLink): Int? {
-        // Android до 14: «SurfaceOrientation: N»; Android 15 этой строки не даёт — берём «orientation=N» первого окна просмотра (Viewport INTERNAL / Viewport: displayId=0)
+        // Android до 14: «SurfaceOrientation: N»; Android 15 этой строки не даёт - берём «orientation=N» первого окна просмотра (Viewport INTERNAL / Viewport: displayId=0)
         val o = runCatching { l.shell("dumpsys input 2>/dev/null | grep -m1 -E 'SurfaceOrientation|Viewport INTERNAL|Viewport: displayId=0'", 8_000) }.getOrDefault("")
         return (Regex("SurfaceOrientation:\\s*(\\d)").find(o) ?: Regex("orientation=(\\d)").find(o))?.groupValues?.get(1)?.toIntOrNull()
     }
@@ -261,7 +261,7 @@ class AndroidScreenClient(private val devAddrs: List<String>) {
         return "--size ${rw}x$rh"
     }
 
-    /** Один сеанс screenrecord (до ~170 с). true — поток был (повторить), false — H.264 не получился (запасной режим). */
+    /** Один сеанс screenrecord (до ~170 с). true - поток был (повторить), false - H.264 не получился (запасной режим). */
     private suspend fun h264Round(l: AdbLink, my: Int): Boolean = withContext(Dispatchers.IO) {
         val (long, br, _) = capFor()
         val rk = rotation(l)
@@ -269,7 +269,7 @@ class AndroidScreenClient(private val devAddrs: List<String>) {
         if (rk != null) curRot = rk
         val s = l.open("exec:screenrecord --output-format=h264 ${sizeArg(rot, long)} --bit-rate $br --time-limit 170 -")
         val ins = s.openInputStream()
-        // Поворот экрана устройства: раз в секунду смотрим ориентацию; сменилась — закрываем поток, цикл в start() сам запустит новый
+        // Поворот экрана устройства: раз в секунду смотрим ориентацию; сменилась - закрываем поток, цикл в start() сам запустит новый
         // сеанс с новым размером (пропорции видео и пересчёт касаний обновляются сразу, без кнопки «Перезапустить»)
         val rotating = java.util.concurrent.atomic.AtomicBoolean(false)
         val watcher = launch {
@@ -435,7 +435,7 @@ class AndroidScreenClient(private val devAddrs: List<String>) {
     }
     fun key(code: Int) { send("input keyevent $code") }
     /**
-     * Текст в поле на устройстве, в любой раскладке. Чистая латиница/цифры/знаки — быстрым `input text`. Всё остальное (кириллица, ї є ґ, эмодзи, перевод строки)
+     * Текст в поле на устройстве, в любой раскладке. Чистая латиница/цифры/знаки - быстрым `input text`. Всё остальное (кириллица, ї є ґ, эмодзи, перевод строки)
      * через вводный метод ADB-phon на самом устройстве ([TextIme]): на мгновение он становится текущей клавиатурой, получает строку широковещательным
      * сообщением, вставляет её в поле (commitText) и прежняя клавиатура возвращается. Буфер обмена не трогается.
      * Нужен ADB-phon (7.0 и новее) на управляемом устройстве.

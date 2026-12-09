@@ -211,7 +211,7 @@ fun GamepadTestScreen() {
             GpTest.tick           // подписка на перерисовку
             drawPad(g, prim)
         }
-        // «Проверка геймпада» остаётся ОДНА над рядом L3 / Back / Guide / Start / R3 (его верхний край ≈ 0,25 высоты); остальное — в нижней середине окна, ниже ряда, в две строки
+        // «Проверка геймпада» остаётся ОДНА над рядом L3 / Back / Guide / Start / R3 (его верхний край ≈ 0,25 высоты); остальное - в нижней середине окна, ниже ряда, в две строки
         val dens = LocalDensity.current
         val sp = { px: Float -> with(dens) { px.toSp() } }
         val lh = { px: Float -> with(dens) { (px * 1.2f).toSp() } }

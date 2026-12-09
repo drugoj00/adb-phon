@@ -335,7 +335,7 @@ fun RemoteScreen(vm: MainViewModel) {
             }
             1 -> {
                 PadArea(vm) { TouchPad(vm, false, cursor, arrows) }
-                // прокрутка страницами: PAGE_DOWN (93) / PAGE_UP (92) — работает без мыши и на приставках
+                // прокрутка страницами: PAGE_DOWN (93) / PAGE_UP (92) - работает без мыши и на приставках
                 Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedButton({ vm.key(93) }, Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                         Icon(Icons.Filled.ArrowDownward, null, Modifier.size(22.dp))
@@ -471,7 +471,7 @@ private fun ScrollButtonsRow(vm: MainViewModel, touch: Boolean) {
  */
 @Composable
 private fun PadArea(vm: MainViewModel, pad: @Composable () -> Unit) {
-    // одна кнопка на пустой половине: «Окно / слева (или справа) / стрелка» — куда окно переместится по нажатию
+    // одна кнопка на пустой половине: «Окно / слева (или справа) / стрелка» - куда окно переместится по нажатию
     @Composable fun sideButton() {
         val toLeft = vm.padRight
         FilledTonalButton({ vm.changePadRight(!vm.padRight) }, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
@@ -612,7 +612,7 @@ private fun RemoteMediaRows(vm: MainViewModel) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
             TextKey(vm, R.string.k_vol_down, 25); TextKey(vm, R.string.k_vol_up, 24); TextKey(vm, R.string.k_mute, 164, 10)
         }
-        // кнопки плеера идут сразу под громкостью, а «Чувствительность» с ползунком (во вкладке «Воздух») — после них
+        // кнопки плеера идут сразу под громкостью, а «Чувствительность» с ползунком (во вкладке «Воздух») - после них
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
             IconKey(vm, Icons.Filled.SkipPrevious, 88); IconKey(vm, Icons.Filled.PlayArrow, 85); IconKey(vm, Icons.Filled.SkipNext, 87)
         }
@@ -694,7 +694,7 @@ private fun AirControls(vm: MainViewModel, cursor: androidx.compose.runtime.Muta
     // состояние режима меняем осознанно: при смене режима всё выключаем
     LaunchedEffect(vm.airToggle) { latched = false; holding = false }
     // «Клик», кружок выбора режима и кнопка «Воздух вкл / Воздух выкл» в одном ряду.
-    // Кружок: бирюзовый — «переключение» (касание включает до следующего касания), цвета фона темы — «удержание» (работает, пока держишь)
+    // Кружок: бирюзовый - «переключение» (касание включает до следующего касания), цвета фона темы - «удержание» (работает, пока держишь)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button({ if (vm.helperOn) vm.hClick() else { val c = cursor.value; vm.tap((c.x * vm.screenW).toInt(), (c.y * vm.screenH).toInt()) } },
             Modifier.weight(1f).height(52.dp),
@@ -778,7 +778,7 @@ private fun TouchPad(vm: MainViewModel, mouse: Boolean, cursor: androidx.compose
             }
             .pointerInput(vm.screenW, vm.screenH, mouse, arrows) {
                 if (!mouse && arrows) {
-                    // свайп = стрелка: за каждые ~56 dp пути вдоль оси — одно нажатие; короткий быстрый взмах — одно нажатие
+                    // свайп = стрелка: за каждые ~56 dp пути вдоль оси - одно нажатие; короткий быстрый взмах - одно нажатие
                     var ax = 0f; var ay = 0f; var sent = 0; var tx = 0f; var ty = 0f
                     val step = 56.dp.toPx()
                     fun arrow(dx: Float, dy: Float) {

@@ -83,7 +83,7 @@ object ShizukuHost {
         up = false; tick++
     }
 
-    /** После перезагрузки: root (если уже давали) либо отладка по Wi-Fi (Android 11+); true — повторять попытку не нужно. */
+    /** После перезагрузки: root (если уже давали) либо отладка по Wi-Fi (Android 11+); true - повторять попытку не нужно. */
     suspend fun boot(ctx: Context): Boolean {
         val c = ctx.applicationContext
         init()

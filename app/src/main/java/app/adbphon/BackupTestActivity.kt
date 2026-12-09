@@ -93,7 +93,7 @@ class BackupTestActivity : Activity() {
                         Thread.sleep((intent.getStringExtra("w") ?: "20000").toLong())
                     }
                     "verdown" -> {
-                        // проверка безопасного отката (AppBackups.installFiles): pkg, f (APK), wipe=1 — после подтверждения в окне
+                        // проверка безопасного отката (AppBackups.installFiles): pkg, f (APK), wipe=1 - после подтверждения в окне
                         val p = intent.getStringExtra("pkg").orEmpty()
                         val ff = java.io.File(intent.getStringExtra("f").orEmpty())
                         val pi = packageManager.getPackageArchiveInfo(ff.path, 0)

@@ -152,7 +152,7 @@ class SmbFs(private val host: String, private val user: String, private val pass
             setProperty("jcifs.smb.client.sessionTimeout", "600000")
             }
         }
-        // выбранная версия SMB: 1 = только SMB1, 2 = SMB 2.02–2.1, 3 = SMB 3.0–3.1.1; пусто («Авто») = как раньше, согласование выбирает библиотека
+        // выбранная версия SMB: 1 = только SMB1, 2 = SMB 2.02-2.1, 3 = SMB 3.0-3.1.1; пусто («Авто») = как раньше, согласование выбирает библиотека
         when (version) {
             "1" -> { props.setProperty("jcifs.smb.client.minVersion", "SMB1"); props.setProperty("jcifs.smb.client.maxVersion", "SMB1") }
             "2" -> { props.setProperty("jcifs.smb.client.minVersion", "SMB202"); props.setProperty("jcifs.smb.client.maxVersion", "SMB210") }

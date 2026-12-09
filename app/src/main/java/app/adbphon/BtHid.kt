@@ -29,7 +29,7 @@ data class BtRow(val dev: BluetoothDevice?, val address: String, val name: Strin
 object BtHid {
     val supported: Boolean get() = Build.VERSION.SDK_INT >= 28
     var registered by mutableStateOf(false)
-    var hostName by mutableStateOf<String?>(null)     // имя подключённого компьютера (null — не подключено)
+    var hostName by mutableStateOf<String?>(null)     // имя подключённого компьютера (null - не подключено)
     var hostAddr by mutableStateOf<String?>(null)
     private var sectionJob: kotlinx.coroutines.Job? = null
     var error by mutableStateOf<String?>(null)
@@ -494,7 +494,7 @@ object BtHid {
         }
     }
 
-    /** Нажать и отпустить клавишу: модификаторы (1 Ctrl, 2 Shift, 4 Alt, 8 Win) и код HID (0 — только модификатор). */
+    /** Нажать и отпустить клавишу: модификаторы (1 Ctrl, 2 Shift, 4 Alt, 8 Win) и код HID (0 - только модификатор). */
     fun key(mod: Int, code: Int) {
         scope.launch {
             send(2, byteArrayOf(mod.toByte(), 0, code.toByte(), 0, 0, 0, 0, 0))

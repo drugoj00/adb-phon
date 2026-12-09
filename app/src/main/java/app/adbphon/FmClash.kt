@@ -208,7 +208,7 @@ private val cfGrey = Color(0xFF78909C)
 private fun fmtWhen(ms: Long): String {
     if (ms <= 0) return ""
     val cal = java.util.Calendar.getInstance(); val y = cal.get(java.util.Calendar.YEAR); cal.timeInMillis = ms
-    return SimpleDateFormat(if (cal.get(java.util.Calendar.YEAR) == y) "dd.MM.yyyy HH:mm" else "dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ms))
+    return SimpleDateFormat("dd.MM.yy HH:mm", Locale.getDefault()).format(Date(ms))
 }
 
 /** Окно «Файл уже существует»: ряд кнопок-значков, заголовок, список совпадений в колонках «Было» и «Стало», «Для всех». */
@@ -231,13 +231,13 @@ fun ConflictDialog(d: FmDlg.Conflict, close: () -> Unit) {
     }
     val k = if (tv) 1.2f else 1f
     FmDialogFrame(close) {
-        val bs = if (tv) 76.dp else 64.dp
+        val bs = if (tv) 88.dp else 76.dp   // 25.0: кнопки выше, подписи в две строки, не обрезаются
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // 20.11.2026 (владелица): по каждому совпадению четыре действия: «Пропустить», «Заменить», «Оставить оба» (переименовать копию, безопасное, в фокусе), «Отменить» (всю операцию) и галочка «Применить ко всем»
-            DropIconButton(Icons.Filled.SkipNext, stringResource(R.string.fm_skip), cfGrey, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_skip)) { decide(CAct.SKIP) }
-            DropIconButton(Icons.Filled.DriveFileRenameOutline, stringResource(R.string.tc_c_both), Color(0xFF0F766E), bs, Modifier.weight(1f).focusRequester(skipFocus), shortLabel = stringResource(R.string.tc_c_both)) { decide(CAct.RENAME) }
-            DropIconButton(Icons.Filled.SwapHoriz, stringResource(R.string.fm_replace), cfOrange, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_replace)) { decide(CAct.REPLACE) }
-            DropIconButton(Icons.Filled.Close, stringResource(R.string.cf_b_cancel), cfGrey, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_cancel), onClick = close)
+            DropIconButton(Icons.Filled.SkipNext, stringResource(R.string.fm_skip), cfGrey, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_skip), big = true) { decide(CAct.SKIP) }
+            DropIconButton(Icons.Filled.DriveFileRenameOutline, stringResource(R.string.tc_c_both), Color(0xFF0F766E), bs, Modifier.weight(1f).focusRequester(skipFocus), shortLabel = stringResource(R.string.tc_c_both), big = true) { decide(CAct.RENAME) }
+            DropIconButton(Icons.Filled.SwapHoriz, stringResource(R.string.fm_replace), cfOrange, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_replace), big = true) { decide(CAct.REPLACE) }
+            DropIconButton(Icons.Filled.Close, stringResource(R.string.cf_b_cancel), cfGrey, bs, Modifier.weight(1f), shortLabel = stringResource(R.string.cf_b_cancel), big = true, onClick = close)
         }
         LaunchedEffect(idx) { focusSafely(skipFocus) }
         val left = all.size - idx
@@ -248,13 +248,14 @@ fun ConflictDialog(d: FmDlg.Conflict, close: () -> Unit) {
             )
             T(stringResource(if (d.move) R.string.cf_sub_move else R.string.cf_sub_copy), 14f * k, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
         }
-        val numW = if (tv) 100.dp else 78.dp
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+        val numW = (if (tv) 112.dp else 86.dp) * (1f + (fs - 1f) * 0.75f)   // крупный шрифт системы: колонки шире, дата не обрезается
         val rows = all.drop(idx).take(5)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                T(stringResource(R.string.cf_was), 11f * k, Modifier.width(numW), FontWeight.Bold, MaterialTheme.colorScheme.primary, TextAlign.End)
-                T(stringResource(R.string.cf_now), 11f * k, Modifier.width(numW), FontWeight.Bold, MaterialTheme.colorScheme.primary, TextAlign.End)
+                T(stringResource(R.string.cf_was), 13f * k, Modifier.width(numW), FontWeight.Bold, MaterialTheme.colorScheme.primary, TextAlign.End)
+                T(stringResource(R.string.cf_now), 13f * k, Modifier.width(numW), FontWeight.Bold, MaterialTheme.colorScheme.primary, TextAlign.End)
                 Spacer(Modifier.width(28.dp))
             }
             for ((i, c) in rows.withIndex()) ClashRow(c, i == 0 && all.size > 1, numW, k)
@@ -282,7 +283,7 @@ fun ConflictDialog(d: FmDlg.Conflict, close: () -> Unit) {
 private fun LegendItem(icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, text: String, k: Float) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Icon(icon, null, Modifier.size(14.dp), tint = color)
-        T(text, 11f * k, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+        T(text, 12f * k, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f))
     }
 }
 
@@ -296,7 +297,7 @@ private fun ClashRow(c: Clash, current: Boolean, numW: androidx.compose.ui.unit.
         Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
             if (c.src.isDir) FolderIcon(UiPrefs.folderDefault, false, 24.dp) else FileTypeIcon(c.rel, c.rel.substringAfterLast('.', "").lowercase(), null, 24.dp)
         }
-        T(shortMiddle(c.rel, 30), 15f * k, Modifier.weight(1f).padding(start = 6.dp, end = 4.dp), list = true)
+        T(shortMiddle(c.rel, 30), 15f * k, Modifier.weight(1f).padding(start = 6.dp, end = 4.dp), maxLines = 2, list = true)
         NumCell(c.dst, numW, k)
         NumCell(c.src, numW, k)
         val nw = ClashLogic.newer(c.src, c.dst)
@@ -316,8 +317,8 @@ private fun ClashRow(c: Clash, current: Boolean, numW: androidx.compose.ui.unit.
 @Composable
 private fun NumCell(n: CNode, w: androidx.compose.ui.unit.Dp, k: Float) {
     Column(Modifier.width(w), horizontalAlignment = Alignment.End) {
-        T(if (n.isDir) stringResource(R.string.cf_folder) else if (n.size >= 0) fmSize(n.size) else "", 13f * k, align = TextAlign.End, list = true, modifier = Modifier.fillMaxWidth())
-        T(fmtWhen(n.mtime), 10f * k, align = TextAlign.End, list = true, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), modifier = Modifier.fillMaxWidth())
+        T(if (n.isDir) stringResource(R.string.cf_folder) else if (n.size >= 0) fmSize(n.size) else "", 14f * k, align = TextAlign.End, list = true, modifier = Modifier.fillMaxWidth())
+        T(fmtWhen(n.mtime), 11.5f * k, align = TextAlign.End, list = true, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .85f), modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -407,7 +408,7 @@ fun TransferConfirmDialog(d: FmDlg.TransferConfirm, close: () -> Unit) {
     }
     FmDialogFrame(close, enterFocus = okFocus) {
         val bs = if (tv) 76.dp else 64.dp
-        // 01.12.2026 (4PDA wad72, пост 146275841): «слева скопировать, справа переместить, а внизу отмена»; кнопки сверху, чтобы были видны без прокрутки
+        // 01.12.2026: «слева скопировать, справа переместить, а внизу отмена»; кнопки сверху, чтобы были видны без прокрутки
         fun run(mv: Boolean) {
             close()
             val many = (clash?.size ?: 0) >= 2

@@ -68,7 +68,7 @@ object FmSub {
             val env = loc.toString() + "|" + h24 + "|" + java.util.TimeZone.getDefault().id
             if (env != dateEnv || dateOut == null) {
                 dateEnv = env; dateCache.clear()
-                // 12.0 (владелица: «в дате под файлами/папками добавь год») — раньше в узкой строке текущего года год убирался («21.08 23:46»),
+                // 12.0 (владелица: «в дате под файлами/папками добавь год») - раньше в узкой строке текущего года год убирался («21.08 23:46»),
                 // теперь год показывается всегда, независимо от ширины экрана и от того, текущий это год или нет.
                 val skeleton = "ddMMyyyy" + (if (h24) "HHmm" else "hmma")
                 dateOut = SimpleDateFormat(DateFormat.getBestDateTimePattern(loc, skeleton).replace(", ", " "), loc)

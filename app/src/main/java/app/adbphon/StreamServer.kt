@@ -136,7 +136,7 @@ object StreamServer {
         o.write(body); o.flush()
     }
 
-    /** Разбор заголовка Range для файла из [size] байт: null — Range нет или он непонятен (отдаём весь файл); пустой — недостижимый диапазон (416). */
+    /** Разбор заголовка Range для файла из [size] байт: null - Range нет или он непонятен (отдаём весь файл); пустой - недостижимый диапазон (416). */
     internal fun parseRange(h: String?, size: Long): LongArray? {
         val v = h?.substringAfter(':')?.trim()?.lowercase() ?: return null
         if (!v.startsWith("bytes=")) return null

@@ -272,7 +272,7 @@ fun AppsRowIcon(name: String, size: Dp) {
             runCatching { FmIo.app.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()?.also { appIconCache.put(pkg, it) }
         }
     }
-    // 12.0: та же правка, что и у FileTypeIcon — значок программы грузится в фоне, Crossfade вместо мгновенной подмены плейсхолдера
+    // 12.0: та же правка, что и у FileTypeIcon - значок программы грузится в фоне, Crossfade вместо мгновенной подмены плейсхолдера
     androidx.compose.animation.Crossfade(bmp, label = "app_icon", animationSpec = androidx.compose.animation.core.tween(150)) { b ->
         if (b != null) Image(b, null, Modifier.size(size)) else Box(Modifier.size(size)) { Icon(Icons.Filled.Android, null, Modifier.size(size), tint = androidx.compose.ui.graphics.Color(0xFF9CCC65)) }
     }

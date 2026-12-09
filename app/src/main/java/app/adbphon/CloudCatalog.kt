@@ -17,7 +17,7 @@ class COpt(
 
 class CProv(val name: String, val desc: String, val opts: List<COpt>)
 
-/** Строка каталога: [type] — тип в движке, [preset] — готовые значения (например, provider=Cloudflare у S3), [title] — название для человека. */
+/** Строка каталога: [type] - тип в движке, [preset] - готовые значения (например, provider=Cloudflare у S3), [title] - название для человека. */
 class CEntry(val type: String, val title: String, val iconKey: String?, val preset: Map<String, String> = emptyMap(), val note: String = "", val needLogin: Boolean = false)
 
 /**
@@ -30,7 +30,7 @@ object CloudCatalog {
     var loadError by mutableStateOf("")
     /** Сравнение оформления сетки: подписи у всех плиток (true) или только у заглушек (false, по умолчанию). Переключается долгим нажатием на заголовок окна «Добавить облако». */
     var labelAll by mutableStateOf(false)
-    /** Крупные значки в строках «домика» и избранном (36–40 dp вместо 28–32); временный параметр для сравнения, включается из стенда NetTestActivity (extra cloudbig=1). */
+    /** Крупные значки в строках «домика» и избранном (36-40 dp вместо 28-32); временный параметр для сравнения, включается из стенда NetTestActivity (extra cloudbig=1). */
     var bigRows by mutableStateOf(false)
 
     /** Типы, которые входят в движок, но не являются облаками для обычного пользователя (составные, служебные, локальные). */

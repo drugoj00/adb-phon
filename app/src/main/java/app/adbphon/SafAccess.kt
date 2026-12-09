@@ -29,7 +29,7 @@ object SafPaths {
     /** Идентификатор документа внешнего хранилища: «ТОМ:путь внутри тома». */
     fun docId(uuid: String, rel: String) = "$uuid:$rel"
 
-    /** Выбранное дерево — именно корень тома [uuid] («ТОМ:» без пути). */
+    /** Выбранное дерево - именно корень тома [uuid] («ТОМ:» без пути). */
     fun isVolumeRoot(treeDocId: String?, uuid: String) = treeDocId != null && treeDocId.equals("$uuid:", ignoreCase = true)
 
     fun parentRel(rel: String) = rel.trim('/').substringBeforeLast('/', "")

@@ -30,7 +30,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * ПРОТОТИП: полупрозрачные кнопки поверх игры на ЭТОМ телефоне. Каждый элемент — отдельное маленькое окно-оверлей (TYPE_APPLICATION_OVERLAY, разрешение
+ * ПРОТОТИП: полупрозрачные кнопки поверх игры на ЭТОМ телефоне. Каждый элемент - отдельное маленькое окно-оверлей (TYPE_APPLICATION_OVERLAY, разрешение
  * «Поверх других окон»): касания мимо элементов проходят сквозь в игру, элементы держат свои касания одновременно (мультитач). Ввод идёт в Pad, а цикл Pad.loop
  * отправляет его в виртуальный контроллер ([VirtualPad]). Только прототип, в релиз не входит.
  */
@@ -64,7 +64,7 @@ class OverlayPadService : Service() {
         if (starting || running) return START_STICKY
         starting = true
         scope.launch {
-            // подключение к помощнику (запуск через ADB только если он не жив) — вне главного потока
+            // подключение к помощнику (запуск через ADB только если он не жив) - вне главного потока
             touch = ScreenTouch.enabled(applicationContext)
             val ok = Settings.canDrawOverlays(this@OverlayPadService) && (if (touch) ScreenTouch.ready(applicationContext) else kotlinx.coroutines.withContext(Dispatchers.IO) { VirtualPad.start(applicationContext) })
             starting = false
@@ -253,7 +253,7 @@ private class StickView(ctx: Context, val ix: Int, val iy: Int, val a: Float) : 
     }
 }
 
-/** Кнопка: [bit] ≥ 0 — кнопка Pad; -2 — левый курок (тормоз), -3 — правый (газ). */
+/** Кнопка: [bit] ≥ 0 - кнопка Pad; -2 - левый курок (тормоз), -3 - правый (газ). */
 private class ButtonView(ctx: Context, val label: String, val bit: Int, val a: Float, val round: Boolean = false) : View(ctx) {
     private var down = false
     private val fill = basePaint(a, true); private val line = basePaint(a, false)

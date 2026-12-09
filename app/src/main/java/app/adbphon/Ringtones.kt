@@ -155,7 +155,7 @@ object Ringtones {
         }
     }
 
-    /** По кругу, пока не вызван stop(); onFail — файл не открылся (играет встроенная мелодия вместо него). */
+    /** По кругу, пока не вызван stop(); onFail - файл не открылся (играет встроенная мелодия вместо него). */
     fun play(ctx: Context, file: File, vol: Int, fallback: File? = null, onFail: (() -> Unit)? = null) {
         val app = ctx.applicationContext
         main.post {

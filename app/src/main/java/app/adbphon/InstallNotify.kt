@@ -43,10 +43,10 @@ object InstallNotify {
     /** В системном окне нажато «Установить» (система начала ставить): ожидание → установка. */
     fun onSystemProgress(cur: St): St = if (cur == St.WAIT) St.INSTALLING else cur
 
-    /** Итог по коду результата сессии: 0 успех, 3 отмена, иначе ошибка; null (прервано без ответа) — отмена. */
+    /** Итог по коду результата сессии: 0 успех, 3 отмена, иначе ошибка; null (прервано без ответа) - отмена. */
     fun finalState(code: Int?): St = when (code) { null -> St.CANCEL; 0 -> St.OK; 3 -> St.CANCEL; else -> St.FAIL }
 
-    /** Обновлять уведомление при смене состояния, а внутри передачи — не чаще 400 мс и при сдвиге хотя бы на 1 %. */
+    /** Обновлять уведомление при смене состояния, а внутри передачи - не чаще 400 мс и при сдвиге хотя бы на 1 %. */
     fun shouldPost(lastState: St?, lastPct: Int, lastAt: Long, state: St, pct: Int, now: Long): Boolean {
         if (lastState == null || lastState != state) return true
         if (state != St.TRANSFER) return false
@@ -104,7 +104,7 @@ object InstallNotify {
             if (n != st) { st = n; post() }
         }
 
-        /** Итог: [r] null — прервано без ответа. */
+        /** Итог: [r] null - прервано без ответа. */
         @Synchronized fun finish(r: SessionInstall.Result?) {
             runCatching { cb?.let { pi?.unregisterSessionCallback(it) } }
             if (isFinal(st)) return

@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
  * Без ADB/root ничего не происходит: окно и так всегда выглядит альбомным (поворот слоя). Никаких сообщений, тостов и записей на экране.
  */
 object OrientAssist {
-    private const val KEY = "orient_snapshot"          // «автоповорот|поворот|игнор» до наших изменений; пусто — менять нечего
+    private const val KEY = "orient_snapshot"          // «автоповорот|поворот|игнор» до наших изменений; пусто - менять нечего
     private val lock = Mutex()
     /** Окно игры сейчас на экране и настройки изменены нами (снимок сохранён). */
     @Volatile private var active = false

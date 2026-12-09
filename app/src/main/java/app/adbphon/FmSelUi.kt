@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 
 /** Крупная кнопка-значок без слов; название читается вслух и показывается по долгому нажатию, у фокуса пульта рамка. */
 @Composable
-internal fun DropIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, color: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, shortLabel: String? = null, labelColor: Color? = null, onClick: () -> Unit) {
+internal fun DropIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, color: Color, h: androidx.compose.ui.unit.Dp, modifier: Modifier, shortLabel: String? = null, labelColor: Color? = null, big: Boolean = false, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val sh = RoundedCornerShape(16.dp)
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -61,7 +61,8 @@ internal fun DropIconButton(icon: androidx.compose.ui.graphics.vector.ImageVecto
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, Modifier.size(if (Marq.tv) 40.dp else 30.dp), tint = color)
-            if (shortLabel != null) Text(shortLabel, fontSize = if (Marq.tv) 13.sp else 11.sp, lineHeight = if (Marq.tv) 16.sp else 13.sp, maxLines = 1, softWrap = false, fontFamily = UiPrefs.listFont, fontWeight = FontWeight.Medium, color = labelColor ?: color)
+            if (shortLabel != null && big) Text(shortLabel, fontSize = if (Marq.tv) 14.sp else 12.sp, lineHeight = if (Marq.tv) 17.sp else 14.sp, maxLines = 2, softWrap = true, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontFamily = UiPrefs.listFont, fontWeight = FontWeight.SemiBold, color = labelColor ?: color)
+            else if (shortLabel != null) Text(shortLabel, fontSize = if (Marq.tv) 13.sp else 11.sp, lineHeight = if (Marq.tv) 16.sp else 13.sp, maxLines = 1, softWrap = false, fontFamily = UiPrefs.listFont, fontWeight = FontWeight.Medium, color = labelColor ?: color)
             else if (Marq.tv && focused) Text(name, fontSize = 13.sp, color = color)
         }
     }
@@ -69,7 +70,7 @@ internal fun DropIconButton(icon: androidx.compose.ui.graphics.vector.ImageVecto
 
 /** Длинный путь сокращается серединой: начало и конец видны. */
 /**
- * 20.11.2026 (владелица: «сделай нормальный перенос — папок и файлов»): имя переносится ПОСЛЕ разделителей («_», «.», скобки, смена регистра в CamelCase), а не посреди слова;
+ * 20.11.2026 (владелица: «сделай нормальный перенос - папок и файлов»): имя переносится ПОСЛЕ разделителей («_», «.», скобки, смена регистра в CamelCase), а не посреди слова;
  * точка перед расширением не даёт разрыва, поэтому расширение остаётся на последней строке вместе с последним фрагментом; слишком длинное имя сокращается
  * многоточием в середине (начало и расширение сохраняются). Невидимые пробелы нулевой ширины только для показа; сами имена не меняются.
  */
@@ -166,5 +167,5 @@ internal fun FitText(text: androidx.compose.ui.text.AnnotatedString, max: Float,
     }
 }
 
-// 12.0: шапка «Левая · Правая / Объектов / Выбрано» (FmTvHead) убрана — на приставке вместо неё крупная кнопка FmSwitchPaneButton
+// 12.0: шапка «Левая · Правая / Объектов / Выбрано» (FmTvHead) убрана - на приставке вместо неё крупная кнопка FmSwitchPaneButton
 // (FileManager.kt), которая и переключает активную панель, и не нуждается в текстовых подписях.

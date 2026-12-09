@@ -66,7 +66,7 @@ object CustomIcons {
     private val cache = HashMap<String, Bitmap?>()
 
     fun init(c: Context) { ctxRef = c.applicationContext }
-    /** Сбросить все значки с ключами на [prefix] (например «s:» — кнопки панели). */
+    /** Сбросить все значки с ключами на [prefix] (например «s:» - кнопки панели). */
     fun clearPrefix(c: Context, prefix: String) { val s = sp(c); val e = s.edit(); s.all.keys.filter { it.startsWith(prefix) }.forEach { e.remove(it) }; e.apply(); ver++ }
     /** После восстановления из копии: забыть загруженные картинки и перерисовать значки. */
     fun reload() { cache.clear(); ver++ }

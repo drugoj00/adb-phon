@@ -70,7 +70,7 @@ object SshModel {
     var mode by mutableStateOf(0)           // 0 терминал, 1 файлы
     val lines = mutableStateListOf<String>()
     var cwd by mutableStateOf("")
-    var win = false                         // удалённая оболочка — cmd.exe (Windows)
+    var win = false                         // удалённая оболочка - cmd.exe (Windows)
     var path by mutableStateOf("")
     val files = mutableStateListOf<SshEntry>()
 

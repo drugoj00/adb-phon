@@ -18,7 +18,7 @@ object CloudAccounts {
     /** Логин не получен у облака, где он обязателен: подключение «Аккаунт» без имени не создаётся. */
     fun needLogin(type: String, email: String?): Boolean = type in loginTypes && email.isNullOrBlank()
 
-    /** Та же запись: у облака ключ — имя записи движка (название может поменяться), у остальных вид, адрес и логин. */
+    /** Та же запись: у облака ключ - имя записи движка (название может поменяться), у остальных вид, адрес и логин. */
     fun isSame(a: NetConn, b: NetConn): Boolean = a.kind == b.kind && a.host == b.host && (a.kind == "cloud" || a.user == b.user)
 
     fun exists(list: List<NetConn>, c: NetConn): Boolean = list.any { isSame(it, c) }

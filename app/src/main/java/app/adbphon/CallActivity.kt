@@ -405,7 +405,7 @@ class CallActivity : Activity() {
             // микрофон и громкая связь: кнопки управления звонком в окошке (значок и подпись показывают, что будет после нажатия)
             act(4506, "app.adbphon.PIP_MIC", if (pipMicOn) R.drawable.ic_pip_mic else R.drawable.ic_pip_mic_off, if (pipMicOn) R.string.call_pip_mic_off else R.string.call_pip_mic_on)
             act(4507, "app.adbphon.PIP_SPK", if (pipSpkOn) R.drawable.ic_pip_spk else R.drawable.ic_pip_spk_off, if (pipSpkOn) R.string.call_pip_spk_off else R.string.call_pip_spk_on)
-            // система даёт не больше трёх кнопок (на A14 и x96-2 проверено/ожидается 3): вторая кнопка — запись видео, а в голосовом звонке и пока идёт запись звука — запись звука; остальное в полном окне
+            // система даёт не больше трёх кнопок (на A14 и x96-2 проверено/ожидается 3): вторая кнопка - запись видео, а в голосовом звонке и пока идёт запись звука - запись звука; остальное в полном окне
             val audioRec = (call?.voice == true && recKind != "av") || recKind == "a"
             if (audioRec) act(4505, "app.adbphon.PIP_REC_A", if (recKind == "a") R.drawable.ic_pip_audio_stop else R.drawable.ic_pip_audio, if (recKind == "a") R.string.call_pip_rec_a_stop else R.string.call_pip_rec_a)
             else act(4503, "app.adbphon.PIP_REC_V", if (recKind == "av") R.drawable.ic_pip_rec_stop else R.drawable.ic_pip_rec, if (recKind == "av") R.string.call_pip_rec_v_stop else R.string.call_pip_rec_v)
@@ -506,7 +506,7 @@ class CallActivity : Activity() {
         }
     }
 
-    /** Звонящий: 70 секунд без ответа — отмена (у собеседника закроется окно «Звонит»). */
+    /** Звонящий: 70 секунд без ответа - отмена (у собеседника закроется окно «Звонит»). */
     private fun watchNoAnswer() {
         ui.postDelayed({
             val c = call ?: return@postDelayed

@@ -77,7 +77,7 @@ object VpnSession {
     // ---------------------------------------------------------------- команды
     private suspend fun sh(cmd: String): String = runCatching { Adb.shell(cmd, 15_000L) }.getOrDefault("")
 
-    /** Есть ли поднятый туннель (tun/tap/wg/ppp): по ADB точно, без ADB — любая VPN-сеть (VpnGuard.vpnActive может ошибаться). */
+    /** Есть ли поднятый туннель (tun/tap/wg/ppp): по ADB точно, без ADB - любая VPN-сеть (VpnGuard.vpnActive может ошибаться). */
     suspend fun upNow(c: Context): Boolean {
         if (!Adb.isConnected) return VpnGuard.vpnActive(c)
         val o = sh("ip -o link | grep -c -E ': (tun|tap|wg|ppp)[0-9]+: <[^>]*,UP'").trim()
@@ -389,7 +389,7 @@ object SysVpn {
             val lTitle = vis.firstOrNull { it.text != null && lockRx.containsMatchIn(it.text.toString()) && it.className?.toString()?.contains("TextView") == true }
             val lSw = lTitle?.let { switchOf(it) }
             val lt = lockTarget
-            // порядок: выключая — сначала lockdown, потом always-on; включая — сначала always-on, потом lockdown
+            // порядок: выключая - сначала lockdown, потом always-on; включая - сначала always-on, потом lockdown
             fun fixLock(): Boolean { if (lt != null && lSw != null && lSw.isEnabled && lSw.isChecked != lt) { clickUp(lSw); lastAct = t; return true }; return false }
             if (!alwaysTarget && fixLock()) return
             if (aSw != null && aSw.isEnabled && aSw.isChecked != alwaysTarget) { clickUp(aSw); lastAct = t; return }
