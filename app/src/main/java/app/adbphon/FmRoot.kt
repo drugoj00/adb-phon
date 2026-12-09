@@ -143,6 +143,8 @@ object FmRootCfg {
     /** Число папок и файлов в корне тома, считается в фоне. */
     val counts = PerKeyMap<String, Pair<Int, Int>>()
     var ver by mutableStateOf(0)
+    /** Счётчик «Обновить»: по нему заново читается объём памяти телефона (раньше читался один раз за запуск). */
+    @Volatile var statVer = 0
     /** Поиск устройств по LAN (SMB, SFTP, FTP, WebDAV) прямо в группе «LAN» (10.11.2026: раньше он был спрятан в окне «Добавить подключение» → «Сеть»). */
     val lanFound = androidx.compose.runtime.mutableStateListOf<NetHost>()
     var lanScanning by mutableStateOf(false)
@@ -177,6 +179,7 @@ object FmRootCfg {
             CloudTrash.ver++
             runCatching { FmTrash.bump(); FmTrash.refreshSum() }
             runCatching { Fm.refreshVols() }
+            statVer++
             ver++
             Fm.say(Fm.str(R.string.fm_refreshed))
         }
@@ -861,6 +864,7 @@ internal class RootModel(val p: FmPane, val ctx: Context, prim0: Color, sig0: St
     private var onlineFav: List<NetConn>? = null
     private var onlineV = false
     private var devStat: Pair<Boolean, Pair<Long, Long>>? = null
+    private var devStatVer = 0
     private var pcsVer = -1; private var pcsC: List<PcHost> = emptyList(); private var andsC: List<AdbDev> = emptyList()
     private fun s(id: Int): String = ctx.getString(id)
     private fun s(id: Int, vararg a: Any): String = ctx.getString(id, *a)
@@ -889,7 +893,7 @@ internal class RootModel(val p: FmPane, val ctx: Context, prim0: Color, sig0: St
         // 10.11.2026 (владелица): найденные по LAN диски раскрываются как папки, даже если не добавлены в избранное: их подключения тоже в этом списке (для раскрытия), но не в списках групп
         val favs = favsSaved + FmRootCfg.lanFound.map { FmRootCfg.lanConn(it) }
         val tv = Marq.tv
-        if (devStat?.first != p.root) devStat = p.root to statOf("/sdcard")
+        if (devStat?.first != p.root || devStatVer != FmRootCfg.statVer) { devStat = p.root to statOf("/sdcard"); devStatVer = FmRootCfg.statVer }
         val (devTotal, devFree) = devStat!!.second
         val sortTickRead = Fm.sortTick
         val trashVer = CloudTrash.ver + FmTrash.ver
