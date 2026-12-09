@@ -16,24 +16,21 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 34.0.** [ADB-phon-34.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 35.0.** [ADB-phon-35.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `9d7d0162f3229f89fbe7d1ef8f65418dbfdab2a590fedc21be1913cf5a737f93`
+SHA-256: `a755ac00019db940d57f243155b89bae820d4735f3a078b04b4366007af68864`
 
-## What's new in 34.0
+## What's new in 35.0
+
+Fixed:
+
+- The "File already exists" window is easier to read: bigger buttons, the "Keep both" label is no longer cut off, dates and sizes are larger and brighter, columns are no longer cut off with a large system font
+
+## What was new in 34.0
 
 Fixed:
 
 - The app could crash when deleting several files
-
-## What was new in 33.0
-
-Fixed:
-
-- Copying to a memory card over ADB, to another ADB device, to the cloud, unpacking and packing: the progress bar moves instead of sitting at zero until the end
-- Copying from and to a memory card: the progress bar knows the total size
-- Files appear in the destination folder as they are copied, not all at once at the end
-- Copy speed and remaining time are now calculated correctly
 
 ## What was new in 27.0
 
@@ -113,7 +110,7 @@ Fixed:
 
 ## Quick start
 
-1. Download ADB-phon-34.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-35.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
