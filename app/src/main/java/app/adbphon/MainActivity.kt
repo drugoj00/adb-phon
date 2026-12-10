@@ -238,6 +238,13 @@ object AppFull {
 }
 
 /** Размер шрифта и размер элементов (7.0): множители, применяются ко всему интерфейсу программы. */
+/** 36.0: основной текст вкладки «Связь» 14 sp (в «Настройках» «основной текст 14 pt», в «Файлах» строки 14-15 sp); тема даёт 16 sp, из-за чего «Связь» была крупнее выставленного. На ТВ без изменений (там свой минимум, TvFont.kt). */
+@Composable
+fun BaseTextScope(content: @Composable () -> Unit) {
+    if (Marq.tv) { content(); return }
+    androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 20.sp), content)
+}
+
 object AppScale {
     val steps = listOf(0.85f, 1.0f, 1.15f, 1.3f)
     /** 11.0: «Размер элементов и значков»: ручные пункты умножают поверх автомасштаба экрана. */
@@ -640,7 +647,7 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
                     val screenKey = if (showSettings) 99 else tab
                     @Composable fun screenFor(key: Int) {
                         if (key == 99) SettingsScreen(vm) else when (key) {
-                            0 -> ConnectScreen(vm)
+                            0 -> BaseTextScope { ConnectScreen(vm) }   // 36.0: основной текст «Связи» 14 sp, как в «Файлах» и в «Настройках» (14 pt), а не 16 sp темы
                             1 -> NeedConnection(vm) { if (vm.remoteHost != null) LocalOnly(vm) else AppsScreen(vm) }
                             2 -> FileManagerScreen(vm) { tab = 0 }
                             3 -> NeedConnection(vm) { RemoteScreen(vm) }
@@ -1254,7 +1261,7 @@ fun AppsScreen(vm: MainViewModel) {
                         // длинное название переносится на несколько строк
                         // 10.5: название переносится в оставшейся ширине; архитектура и плашка источника стоят в своих колонках справа
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                        MqText(a.label, active = a.pkg == lastTap, modifier = Modifier.weight(1f), fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, fontFamily = UiPrefs.listFontBold, names = true)
+                        MqText(a.label, active = a.pkg == lastTap, modifier = Modifier.weight(1f), fontSize = if (Fm.treeMode || !Fm.dense) 14.sp else 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, fontFamily = UiPrefs.listFontBold, names = true)
                         Box(Modifier.width(colW), contentAlignment = Alignment.CenterEnd) {
                             if (archTxt.isNotEmpty()) Text(archTxt, color = archColor(), fontFamily = UiPrefs.listFontBold, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
                         }
@@ -1281,7 +1288,7 @@ fun AppsScreen(vm: MainViewModel) {
                                 withStyle(androidx.compose.ui.text.SpanStyle(color = dim)) { append(a.pkg) }
                                 if (tags.isNotEmpty()) withStyle(androidx.compose.ui.text.SpanStyle(color = acc)) { append(" · " + tags.joinToString(" · ")) }
                             },
-                            Modifier.weight(1f), fontFamily = UiPrefs.listFont, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            Modifier.weight(1f), fontFamily = UiPrefs.listFont, fontSize = if (Fm.treeMode || !Fm.dense) 10.sp else 11.sp, lineHeight = if (Fm.treeMode || !Fm.dense) 12.sp else 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
                         )
                         }
                         Box(Modifier.width(colW), contentAlignment = Alignment.CenterEnd) { InstallSourceBadge(a.pkg, a.system) }   // 10.0: откуда установлено (InstallSource.kt); текст у правого края

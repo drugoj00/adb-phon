@@ -41,7 +41,7 @@ object SessionInstall {
     }
 
     /** 17.0 (код 83): итог пишется в журнал (код ошибки системы, пакет, версия), причина отказа переводится на язык программы. */
-    suspend fun install(ctx: Context, parts: List<File>, notify: Boolean = true, onStep: Step? = null): Result {
+    suspend fun install(ctx: Context, parts: List<File>, notify: Boolean = true, run: InstRun? = null, onStep: Step? = null): Result {
         if (parts.isEmpty()) return Result(-2, "no files")
         val info = withContext(Dispatchers.IO) { runCatching { ctx.packageManager.getPackageArchiveInfo(parts.first().path, 0) }.getOrNull() }
         val key = InstallGuard.key(info?.packageName, parts)
@@ -58,7 +58,7 @@ object SessionInstall {
         val nt = if (notify) InstallNotify.begin(ctx, key, label, info?.versionName, info?.packageName) else null   // notify=false: у вызывающего своё уведомление (служба тихой установки)
         val step = Step { p, d, a -> nt?.step(p, d, a); onStep?.on(p, d, a) }
         try {
-            val r = installRaw(ctx, parts, key, step, nt)
+            val r = installRaw(ctx, parts, key, step, nt, run)
             @Suppress("DEPRECATION")
             InstLog.result("session", info?.packageName, info?.versionName, info?.let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() }, parts.size, if (r.ok) "" else (r.code.toString() + " " + r.message), r.ok)
             res = if (r.ok || r.cancelled) r else Result(r.code, friendlyReason(ctx, r.message))
@@ -70,12 +70,32 @@ object SessionInstall {
         }
     }
 
-    private suspend fun installRaw(ctx: Context, parts: List<File>, key: String, onStep: Step?, nt: InstallNotify.Live? = null): Result {
+    private suspend fun installRaw(ctx: Context, parts: List<File>, key: String, onStep: Step?, nt: InstallNotify.Live? = null, run: InstRun? = null): Result {
         if (!Integrity.safe(ctx)) return Result(-2, "integrity")
         val app = ctx.applicationContext
         val pi = app.packageManager.packageInstaller
         val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         nt?.watch(pi, id)
+        run?.sessionMode = true
+        // 10.12.2026: настоящий ход сессии Android в полоску окна и уведомления: до 0,8 запись, последние 0,2 установка после «Установить» в системном окне
+        val sysCb = object : PackageInstaller.SessionCallback() {
+            override fun onCreated(i: Int) {}
+            override fun onBadgingChanged(i: Int) {}
+            override fun onFinished(i: Int, success: Boolean) {}
+            override fun onActiveChanged(i: Int, active: Boolean) {
+                if (i != id) return
+                AppLog.i("InstProg", "сессия $id: active=$active")
+                if (active) { run?.confirmed(); nt?.confirmed() }
+            }
+            override fun onProgressChanged(i: Int, progress: Float) {
+                if (i != id) return
+                AppLog.i("InstProg", "сессия $id: ход системы %.3f".format(java.util.Locale.US, progress))
+                run?.sysProgress = progress
+                nt?.onSession(progress)
+                if (progress > 0.805f) { run?.confirmed(); nt?.confirmed() }   // 0,8 это конец записи (до нажатия), выше уже ставит система
+            }
+        }
+        runCatching { pi.registerSessionCallback(sysCb, android.os.Handler(android.os.Looper.getMainLooper())) }
         val action = "app.adbphon.INSTALL_RESULT_" + id
         val done = CompletableDeferred<Result>()
         val total = parts.sumOf { it.length() }.coerceAtLeast(1L)
@@ -114,11 +134,12 @@ object SessionInstall {
                                 if (n < 0) break
                                 o.write(buf, 0, n)
                                 sent += n
-                                if (sent - lastReport >= 512 * 1024) { lastReport = sent; onStep?.on(1, sent, total) }
+                                if (sent - lastReport >= 512 * 1024) { lastReport = sent; onStep?.on(1, sent, total); runCatching { s.setStagingProgress(sent.toFloat() / total) } }
                             }
                             s.fsync(o)
                         }
                     }
+                    runCatching { s.setStagingProgress(1f) }
                     onStep?.on(2, total, total)
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     s.commit(PendingIntent.getBroadcast(app, id, Intent(action).setPackage(app.packageName), flags).intentSender)
@@ -128,6 +149,6 @@ object SessionInstall {
         } catch (e: Throwable) {
             runCatching { pi.abandonSession(id) }
             return Result(-2, e.message.orEmpty())
-        } finally { runCatching { app.unregisterReceiver(rx) } }
+        } finally { runCatching { app.unregisterReceiver(rx) }; runCatching { pi.unregisterSessionCallback(sysCb) } }
     }
 }

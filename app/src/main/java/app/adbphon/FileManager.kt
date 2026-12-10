@@ -1859,7 +1859,7 @@ object Fm {
                 }.getOrNull()
             } ?: files.first().name
             InstBg.launch(sctx, run) { dlg = FmDlg.InstallRunDlg(it) }
-            val r = SessionInstall.install(sctx, files) { ph, d, a -> run.phase = ph; run.done = d; run.all = a.coerceAtLeast(1L) }
+            val r = SessionInstall.install(sctx, files, run = run) { ph, d, a -> run.phase = ph; run.done = d; run.all = a.coerceAtLeast(1L) }
             if (r.busy) { if (dlg is FmDlg.InstallRunDlg && (dlg as FmDlg.InstallRunDlg).run === run) dlg = null; run.finished = true; run.running = false; say(str(R.string.ii_busy)); return@launch }
             if (r.ok) {
                 // 23.11.2026 (18.0): итог с названием и версией (раньше у установки сессией версии не было)

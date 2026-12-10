@@ -203,8 +203,9 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
                             val parts = a.parts ?: listOfNotNull(a.file)
                             run.index = idx + 1; run.name = d.metas[a.name]?.label ?: a.name
                             val sz = a.size.coerceAtLeast(1L)
+                            run.fileBase = base; run.fileSize = sz
                             val one = if (a.obb.isNotEmpty() && Bundles.copyObbAny(a.obb) < 0) false
-                            else SessionInstall.install(app, parts) { ph, dn, _ -> run.phase = ph; run.done = base + dn.coerceAtMost(sz) }
+                            else SessionInstall.install(app, parts, run = run) { ph, dn, _ -> run.phase = ph; run.done = base + dn.coerceAtMost(sz) }
                                 .also { r -> last = r; if (!r.ok) Bundles.deleteObb(a.obb) }.ok
                             base += sz
                             one
@@ -290,7 +291,8 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
                         Text(stringResource(R.string.silent_win_method, methodName), fontSize = 12.sp, lineHeight = 15.sp)
                         Text(
                             stringResource(when (run.phase) { 1 -> R.string.ii_ph_upload; 3 -> R.string.ii_ph_obb; 4 -> R.string.ii_ph_system; else -> R.string.ii_ph_install }) +
-                                (if (run.total > 1) "  ·  " + stringResource(R.string.ii_prog_count, run.index.coerceAtLeast(1), run.total) else ""),
+                                (if (run.total > 1) "  ·  " + stringResource(R.string.ii_prog_count, run.index.coerceAtLeast(1), run.total) else "") +
+                                (run.realPercent.let { if (it >= 0) "  ·  $it %" else "" }),
                             fontSize = 13.sp, lineHeight = 16.sp,
                         )
                         InstTicker(run)

@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -140,25 +141,41 @@ class InstRun {
     var phase: Int
         get() = phaseState
         set(v) {
-            // 03.12.2026: время входа в этап «установка системой» для плавного доползания шкалы с 90%
-            if ((v == 2 || v == 4) && !(phaseState == 2 || phaseState == 4)) stageAt = android.os.SystemClock.elapsedRealtime()
+            // 10.12.2026: полоска ходит по [InstProgress]. После передачи (этап 2 и 4) она медленно ползёт к 78% до нажатия «Установить», дальше по ходу системы
+            // или доползает к 99%; без сессии (ADB, root) сразу доползает; назад не идёт
+            if (v == 0 || v == 1) { sysProgress = -1f; clock.reset() }
+            if (v == 2 || v == 4) clock.enter(android.os.SystemClock.elapsedRealtime())
             phaseState = v
         }
-    @Volatile var stageAt = 0L
+    private val clock = InstProgress.Clock()
+    /** Установка сессией Android (есть системное окно подтверждения): ставит [SessionInstall]; без него (ADB, root) подтверждения нет. */
+    var sessionMode: Boolean
+        get() = clock.session
+        set(v) { clock.session = v }
+    /** Настоящий ход сессии Android 0..1 (до 0,8 запись, дальше установка после подтверждения); -1: системного хода нет (ADB, root, старые Android). */
+    var sysProgress by mutableFloatStateOf(-1f)
+    /** Размер файла и сколько байт набора было до него: доля передачи считается по текущему файлу (0: по всему набору). */
+    @Volatile var fileBase = 0L
+    @Volatile var fileSize = 0L
+    /** В системном окне нажато «Установить»: полоска идёт дальше с текущего значения. */
+    fun confirmed() { clock.confirm(android.os.SystemClock.elapsedRealtime()) }
     /** Тикер перерисовки: пока идёт этап установки системой, шкала понемногу ползёт (обновляет InstProgressView). */
     var tick by mutableLongStateOf(0L)
     /** Сколько секунд идёт этап установки системой (для подсказки). */
-    val stageSec: Int get() = if (phaseState == 2 && stageAt > 0) ((android.os.SystemClock.elapsedRealtime() - stageAt) / 1000).toInt() else 0
-    /** 20.11.2026 (правило владелицы по полоскам): общий ход 0..1 без бегущей анимации: по файлам, внутри файла передача по байтам (до 90%), установка системой держит 90% до конца файла. */
+    val stageSec: Int get() = if (phaseState == 2) clock.seconds(android.os.SystemClock.elapsedRealtime()) else 0
+    /** Ход текущего файла 0..1 по [InstProgress]. */
+    private fun fileStage(): Float {
+        val frac = if (fileSize > 0L) ((done - fileBase).toFloat() / fileSize).coerceIn(0f, 1f) else if (all > 0L) (done.toFloat() / all).coerceIn(0f, 1f) else 0f
+        return clock.stage(phaseState, frac, sysProgress, android.os.SystemClock.elapsedRealtime())
+    }
+    /** 20.11.2026 (правило владелицы по полоскам): общий ход 0..1 без бегущей анимации; с 10.12.2026 настоящий: передача по байтам, дальше ход сессии Android или доползание. */
     val overall: Float get() {
         if (finished) return 1f
-        val n = total.coerceAtLeast(1)
         tick
-        // этап установки системой: 90% -> плавно к 99% (объём неизвестен, Android проверяет и оптимизирует пакет), на 100% не доходит до конца файла
-        val crawl = if ((phase == 2 || phase == 4) && stageAt > 0) 0.09f * (1f - Math.exp(-(android.os.SystemClock.elapsedRealtime() - stageAt) / 15000.0).toFloat()) else 0f
-        val stage = if (phase == 2 || phase == 4) 0.9f + crawl else if (all > 0) (done.toFloat() / all).coerceIn(0f, 1f) * 0.9f else 0f
-        return ((index.coerceAtLeast(1) - 1 + stage) / n).coerceIn(0f, 1f)
+        return InstProgress.overall(index, total, fileStage())
     }
+    /** Процент для надписи: целое число, если ход настоящий (передача или ход системы), иначе -1 (расчётное доползание числом не показываем). */
+    val realPercent: Int get() = if (finished || !InstProgress.isReal(phaseState, sysProgress)) -1 else (overall * 100f).toInt().coerceIn(0, 99)
     var done by mutableLongStateOf(0L)
     var all by mutableLongStateOf(0L)
     var ok by mutableIntStateOf(0)
@@ -173,11 +190,18 @@ class InstRun {
     @Volatile var stop = false
 }
 
-/** Тикер перерисовки шкалы на этапе установки системой (доползание 90% -> 99%). */
+/** Тикер перерисовки шкалы на этапе установки системой (ожидание нажатия ползёт к 78%, дальше ход системы или доползание к 99%). */
 @Composable
 internal fun InstTicker(run: InstRun) {
     androidx.compose.runtime.LaunchedEffect(run.phase, run.index) {
-        while (run.phase == 2 || run.phase == 4) { run.tick = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(400) }
+        var shown = -1
+        while (run.phase == 2 || run.phase == 4) {
+            run.tick = android.os.SystemClock.elapsedRealtime()
+            // 10.12.2026: в журнал только смена процента полоски (для разбора жалоб «полоска стоит»)
+            val pct = (run.overall * 100f).toInt()
+            if (pct != shown) { shown = pct; AppLog.i("InstProg", "полоска окна: $pct % (этап ${run.phase}, ход системы ${run.sysProgress})") }
+            kotlinx.coroutines.delay(400)
+        }
     }
 }
 
@@ -341,7 +365,8 @@ fun InstProgressView(run: InstRun) {
             if (run.name.isNotEmpty()) Text(run.name, color = t.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(when (run.phase) { 1 -> R.string.ii_ph_upload; 2 -> R.string.ii_ph_install; 3 -> R.string.ii_ph_obb; 4 -> R.string.ii_ph_system; else -> R.string.ii_ph_prepare }) +
-                    (if (run.all > 1) "  " + stringResource(R.string.ii_mb, sizeLabel(run.done), sizeLabel(run.all)) else ""),
+                    (if (run.all > 1) "  " + stringResource(R.string.ii_mb, sizeLabel(run.done), sizeLabel(run.all)) else "") +
+                    (run.realPercent.let { if (it >= 0 && run.phase != 0) "  ·  $it %" else "" }),
                 color = t.hint, fontSize = 11.sp,
             )
             // 22.11.2026: системное окно подтверждения уже открыто: что делать, повторно запускать не нужно
@@ -426,7 +451,7 @@ suspend fun installWithProgress(ctx: Context, files: List<ApkFile>, metas: Map<S
         try {
             for ((i, f0) in files.withIndex()) {
                 val meta = metas[f0.name]
-                run.index = i + 1; run.name = meta?.label ?: f0.name; run.phase = 0
+                run.index = i + 1; run.name = meta?.label ?: f0.name; run.phase = 0; run.fileBase = base; run.fileSize = f0.size.coerceAtLeast(1L)
                 if (run.stop) { run.bad++; run.fails.add((meta?.label ?: f0.name) + ": " + ctx.getString(R.string.ii_stopped)); base += f0.size.coerceAtLeast(1L); run.done = base; continue }
                 val sz = f0.size.coerceAtLeast(1L)
                 var reason: String? = null

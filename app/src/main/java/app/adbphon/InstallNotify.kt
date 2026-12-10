@@ -46,10 +46,10 @@ object InstallNotify {
     /** Итог по коду результата сессии: 0 успех, 3 отмена, иначе ошибка; null (прервано без ответа) - отмена. */
     fun finalState(code: Int?): St = when (code) { null -> St.CANCEL; 0 -> St.OK; 3 -> St.CANCEL; else -> St.FAIL }
 
-    /** Обновлять уведомление при смене состояния, а внутри передачи - не чаще 400 мс и при сдвиге хотя бы на 1 %. */
+    /** Обновлять уведомление при смене состояния, а внутри хода (передача, ожидание, установка) - не чаще 400 мс и при сдвиге хотя бы на 1 % общей полоски. */
     fun shouldPost(lastState: St?, lastPct: Int, lastAt: Long, state: St, pct: Int, now: Long): Boolean {
         if (lastState == null || lastState != state) return true
-        if (state != St.TRANSFER) return false
+        if (isFinal(state)) return false
         return pct != lastPct && now - lastAt >= 400L
     }
 
@@ -78,12 +78,41 @@ object InstallNotify {
         private var lastAt = 0L
         private var cb: PackageInstaller.SessionCallback? = null
         private var pi: PackageInstaller? = null
+        // 10.12.2026: та же полоска, что в окне ([InstProgress]): передача 60%, ожидание нажатия медленно ползёт к 78%, дальше ход сессии Android или доползание к 99%
+        private var frac = 0f
+        private var sys = -1f
+        private val clock = InstProgress.Clock()
+        private var ticker: kotlinx.coroutines.Job? = null
+
+        private fun now() = android.os.SystemClock.elapsedRealtime()
+        private fun phaseOf(s: St): Int = when (s) { St.TRANSFER -> 1; St.WAIT -> 4; else -> 2 }
+        private fun overallPct(): Int = (clock.stage(phaseOf(st), frac, sys, now()) * 100f).toInt().coerceIn(0, 99)
 
         @Synchronized fun step(phase: Int, done: Long, all: Long) {
             if (isFinal(st)) return
-            if (phase == 1) pct = percent(done, all)
+            if (phase == 1) { frac = if (all <= 0L) 0f else (done.coerceIn(0L, all).toFloat() / all) }
             st = next(st, phase)
+            if (st == St.TRANSFER) clock.reset() else { clock.enter(now()); startTicker() }
+            pct = overallPct()
             post()
+        }
+
+        /** Ход сессии Android (0..1, до 0,8 запись): в полоску. */
+        @Synchronized fun onSession(progress: Float) {
+            if (isFinal(st)) return
+            sys = progress
+            pct = overallPct()
+            post()
+        }
+
+        /** Нажато «Установить»: полоска идёт дальше с текущего значения. */
+        @Synchronized fun confirmed() { clock.confirm(now()) }
+
+        private fun startTicker() {
+            if (ticker != null) return
+            ticker = InstallGuard.scope.launch {
+                while (true) { delay(1000); synchronized(this@Live) { if (isFinal(st)) return@launch; pct = overallPct(); post() } }
+            }
         }
 
         /** Следит за сессией системы: когда в окне нажато «Установить», сессия становится активной или идёт ход, и «ожидается ответ» меняется на «идёт установка». */
@@ -95,18 +124,19 @@ object InstallNotify {
                 override fun onActiveChanged(i: Int, active: Boolean) { if (i == sessionId && active) sys() }
                 override fun onProgressChanged(i: Int, progress: Float) { if (i == sessionId && progress > 0f) sys() }
             }
-            cb = c; pi = installer
+            cb = c; pi = installer; clock.session = true
             runCatching { installer.registerSessionCallback(c, Handler(Looper.getMainLooper())) }
         }
 
         @Synchronized private fun sys() {
             val n = onSystemProgress(st)
-            if (n != st) { st = n; post() }
+            if (n != st) { st = n; clock.confirm(now()); pct = overallPct(); post() }
         }
 
         /** Итог: [r] null - прервано без ответа. */
         @Synchronized fun finish(r: SessionInstall.Result?) {
             runCatching { cb?.let { pi?.unregisterSessionCallback(it) } }
+            ticker?.cancel(); ticker = null
             if (isFinal(st)) return
             st = finalState(r?.code)
             post(r?.message.orEmpty())
@@ -137,9 +167,10 @@ object InstallNotify {
             b.setContentTitle(ctx.getString(R.string.inn_title, label))
             when (st) {
                 // на Samsung в свёрнутой строке текст под полосой не виден, поэтому процент и «ждёт ответа» дублируются короткой подписью рядом с названием
+                // 10.12.2026: во всех состояниях обычная полоска с общим ходом (не бегущая): то же число и в окне программы
                 St.TRANSFER -> { b.setContentText(ctx.getString(R.string.inn_transfer, pct)).setSubText("$pct %"); b.setProgress(100, pct, false) }
-                St.WAIT -> { b.setContentText(ctx.getString(R.string.inn_wait)).setSubText(ctx.getString(R.string.inn_sub_wait)); b.setProgress(0, 0, true) }
-                St.INSTALLING -> { b.setContentText(ctx.getString(R.string.inn_installing)); b.setProgress(0, 0, true) }
+                St.WAIT -> { b.setContentText(ctx.getString(R.string.inn_wait)).setSubText(ctx.getString(R.string.inn_sub_wait)); b.setProgress(100, pct, false) }
+                St.INSTALLING -> { b.setContentText(ctx.getString(R.string.inn_installing)).setSubText("$pct %"); b.setProgress(100, pct, false) }
                 St.OK -> {
                     b.setContentTitle(ctx.getString(R.string.inn_ok, label, version).trim())
                     val open = pkg?.let { ctx.packageManager.getLaunchIntentForPackage(it) }
