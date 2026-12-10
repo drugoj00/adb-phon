@@ -63,8 +63,9 @@ class InstallNotifyTest {
 
     @Test fun stateChangeAlwaysPostsAndStaticStatesDoNot() {
         assertTrue(InstallNotify.shouldPost(St.TRANSFER, 99, 1000, St.WAIT, 100, 1001))
-        assertFalse(InstallNotify.shouldPost(St.WAIT, 100, 1000, St.WAIT, 100, 9000))
-        assertFalse(InstallNotify.shouldPost(St.INSTALLING, 100, 1000, St.INSTALLING, 100, 9000))
+        assertFalse(InstallNotify.shouldPost(St.WAIT, 60, 1000, St.WAIT, 60, 9000))               // 10.12.2026: процент тот же - не обновляем
+        assertFalse(InstallNotify.shouldPost(St.INSTALLING, 70, 1000, St.INSTALLING, 70, 9000))
+        assertTrue(InstallNotify.shouldPost(St.INSTALLING, 70, 1000, St.INSTALLING, 71, 9000))    // полоска идёт и в установке системой
         assertTrue(InstallNotify.shouldPost(St.INSTALLING, 100, 1000, St.FAIL, 100, 1001))
     }
 
