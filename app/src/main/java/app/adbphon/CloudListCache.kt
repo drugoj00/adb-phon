@@ -42,5 +42,13 @@ object CloudListCache {
         }
     }
 
+    /** После удаления: запись убирается из сохранённого списка папки, чтобы прошлое чтение не показало удалённое снова. */
+    @Synchronized
+    fun removeEntry(ctx: Context, remote: String, path: String, name: String) {
+        val old = get(ctx, remote, path) ?: return
+        val left = old.filter { it.name != name }
+        if (left.size != old.size) put(ctx, remote, path, left)
+    }
+
     fun drop(ctx: Context, remote: String) { runCatching { dir(ctx, remote).deleteRecursively() } }
 }

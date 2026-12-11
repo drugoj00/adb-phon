@@ -27,7 +27,7 @@ object SetGroups {
         "installer" to FILES, "wifi_auto" to FILES, "saf" to FILES,
         "vp_hide" to PLAYER, "vp_keep" to PLAYER, "bg_music" to PLAYER, "vp_gest" to PLAYER, "vp_reset" to PLAYER,
         "helper" to ADB, "shizuku" to ADB, "perms" to ADB, "term" to ADB,
-        "cmod" to CLOUD, "cmod_auto" to CLOUD, "cloud_bg" to CLOUD,
+        "cmod" to CLOUD, "cmod_auto" to CLOUD,
         "hand" to PANELS, "side_mode" to PANELS, "panel_colors" to PANELS,
         "startup" to SYS, "keep_on" to SYS, "exit_back" to SYS, "log" to SYS,
     )

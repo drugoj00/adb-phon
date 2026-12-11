@@ -21,7 +21,6 @@ import java.security.SecureRandom
  * строке). Любой сбой службы не мешает работе: чтение идёт прежним способом (отдельный запуск движка на запрос).
  */
 object CloudDaemon {
-    private const val PREF = "cloud_bg"
     private val lock = Mutex()
     @Volatile private var proc: Process? = null
     private var port = 0
@@ -29,12 +28,8 @@ object CloudDaemon {
     private var key = ""
     @Volatile private var failedAt = 0L
 
-    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences("adbphon", Context.MODE_PRIVATE)
-    fun enabled(ctx: Context) = sp(ctx).getBoolean(PREF, false)
-    fun setEnabled(ctx: Context, v: Boolean) {
-        sp(ctx).edit().putBoolean(PREF, v).apply()
-        if (v) { failedAt = 0L; prewarm(ctx) } else stop()
-    }
+    /** 11.12.2026 (владелица: «если человек установил rclone, значит он пользуется облаком, служба должна быть всегда, без выключателя»): включена всегда, когда есть модуль облаков. */
+    fun enabled(ctx: Context) = Rclone.available(ctx)
 
     /** Заранее запустить службу, чтобы первое открытие облака не ждало запуска движка. */
     fun prewarm(ctx: Context) {
@@ -123,6 +118,19 @@ object CloudDaemon {
         val body = JSONObject().put("fs", "$remote:").put("remote", path.trim('/')).put("opt", JSONObject().put("noMimeType", true))
         val r = try { post("operations/list", body, 150_000) } catch (e: java.net.SocketTimeoutException) { throw NetTimeout("облако > 150 с") } catch (e: java.io.IOException) { return@withContext null }
         if (r.first == 200) Rclone.Result(0, runCatching { JSONObject(r.second).getJSONArray("list").toString() }.getOrDefault("[]"), "")
+        else Rclone.Result(1, "", runCatching { JSONObject(r.second).getString("error") }.getOrDefault(r.second.take(500)))
+    }
+
+    /**
+     * 11.12.2026 (удаление из облака шло минутами): одна операция через службу, без нового запуска движка и нового входа в облако.
+     * Возвращает Result (код 0: готово), или null: служба выключена или не работает, выполнять обычным запуском.
+     */
+    suspend fun call(ctx: Context, method: String, body: JSONObject, timeoutMs: Int): Rclone.Result? = withContext(Dispatchers.IO) {
+        if (!enabled(ctx)) return@withContext null
+        val app = ctx.applicationContext
+        if (!lock.withLock { ensure(app) }) return@withContext null
+        val r = try { post(method, body, timeoutMs) } catch (e: java.net.SocketTimeoutException) { throw NetTimeout("облако > " + timeoutMs / 1000 + " с") } catch (e: java.io.IOException) { return@withContext null }
+        if (r.first == 200) Rclone.Result(0, r.second, "")
         else Rclone.Result(1, "", runCatching { JSONObject(r.second).getString("error") }.getOrDefault(r.second.take(500)))
     }
 }

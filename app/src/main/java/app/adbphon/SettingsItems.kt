@@ -314,7 +314,6 @@ private val SET_TITLES: Map<String, List<Int>> = mapOf(
     "term" to listOf(R.string.tc_set_title),
     "cmod" to listOf(R.string.set_cmod_title, R.string.set_cmod_remove),
     "cmod_auto" to listOf(R.string.set_cmod_auto),
-    "cloud_bg" to listOf(R.string.set_cloud_bg),
     "narrow_font" to listOf(R.string.set_narrow_font),
     "list_font" to listOf(R.string.set_list_font),
     "hand" to listOf(R.string.set_hand),
@@ -464,7 +463,6 @@ fun SetItem(key: String, vm: MainViewModel) {
         // ---- Облака
         "cmod" -> CloudModuleSetting()
         "cmod_auto" -> CloudModuleAutoSetting()
-        "cloud_bg" -> CloudBgSetting()
         "narrow_font" -> NarrowFontSetting()
         "list_font" -> CustomFontSetting()
 

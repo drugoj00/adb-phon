@@ -79,7 +79,7 @@ object UiPrefs {
     var narrow by mutableStateOf(true)
     /** Миниатюры фото и видео вместо значков (по умолчанию включены). */
     var thumbs by mutableStateOf(true)
-    /** 20.11.2026: значок самого приложения у .apk (из файла), как в Total Commander; по умолчанию включён. */
+    /** 20.11.2026 (4PDA, wad72): значок самого приложения у .apk (из файла), как в Total Commander; по умолчанию включён. */
     var apkIcons by mutableStateOf(true)
     /** 20.11.2026: цвет стрелок раскрытия у папок: 0 авто (в цвет текста), 1 акцент темы, 2 синий (как раньше), 3 свой цвет [arrowCustom]. */
     var arrowMode by mutableStateOf(0)
@@ -91,7 +91,7 @@ object UiPrefs {
     /** 26.11.2026 (слово владелицы): цвет закрашенного квадратика отметки: 0 как в теме, 1 свой. */
     var checkMode by mutableStateOf(0)
     var checkCustom by mutableStateOf(0xFF43A047.toInt())
-    /** 03.12.2026: метка отмеченного файла: 0 обычный квадратик, 1 малая (по умолчанию), 2 без метки (выбор показывает фон и цвет текста). */
+    /** 03.12.2026 (4PDA, wad72): метка отмеченного файла: 0 обычный квадратик, 1 малая (по умолчанию), 2 без метки (выбор показывает фон и цвет текста). */
     var markSize by mutableStateOf(1)
     /** Цвет фона отмеченной строки: 0 от основного цвета темы, 1 свой [selBg]. */
     var selBgMode by mutableStateOf(0)
@@ -106,7 +106,7 @@ object UiPrefs {
         if (selBgMode == 1 && selBgSys && SystemAccent.available) {
             // 31.0 (перевыпуск 2): «Цвет системы» берёт тон, который программа показывает в кнопках
             // в тёмной теме светлый тон 200 с заливкой 50 %, в светлой тёмный тон 600 с заливкой 35 %: цвет узнаётся как у кнопок, обычный текст читается
-            // 07.12.2026: тёмная тема передаётся вызывающим по цвету текста темы. Раньше определялась по яркости основного цвета,
+            // 07.12.2026 (4PDA wad72): тёмная тема передаётся вызывающим по цвету текста темы. Раньше определялась по яркости основного цвета,
             // и при своём синем, фиолетовом или красном цвете тёмная тема принималась за светлую: выделение становилось почти чёрно-синим
             val c = SystemAccent.selection(dark)
             return (c and 0x00FFFFFF) or (((if (dark) 0.50f else 0.35f) * 255).toInt() shl 24)
@@ -156,7 +156,7 @@ object UiPrefs {
     fun init(ctx: Context) {
         SystemAccent.init(ctx)
         val p = sp(ctx)
-        // 27.11.2026: выключенный узкий шрифт после перезапуска включался снова: выбор не читался
+        // 27.11.2026 (wad72, 4PDA p=146226768): выключенный узкий шрифт после перезапуска включался снова: выбор не читался
         narrow = p.getBoolean("narrow_font", true)
         CustomFont.init(ctx)
         thumbs = p.getBoolean("thumbs", true)
@@ -248,12 +248,12 @@ object TreeDim {
     fun arrow(tv: Boolean): Int = if (tv) 30 else if (UiPrefs.compactTree) 16 else 20
     val fmArrow: Int get() = if (UiPrefs.compactTree) 18 else 22
     /**
-     * 15.0 код 75 (просьба , 4PDA): дерево «Источников», обычный (не компактный) режим, строки вложенного уровня: промежуток точка-стрелка был 13,9 dp, стрелка-значок 9,2 dp (измерено на A14);
+     * 15.0 код 75 (просьба wad72, 4PDA): дерево «Источников», обычный (не компактный) режим, строки вложенного уровня: промежуток точка-стрелка был 13,9 dp, стрелка-значок 9,2 dp (измерено на A14);
      * добавка после поля стрелки уравнивает их. В компактном режиме промежутки уже равны (7,8 и 7,5 dp), добавка 0.
      */
     fun rootSp(level: Int): Int = if (!UiPrefs.compactTree && level > 0) 5 else 0
     /**
-     * 16.0 код 79: код 75 выровнял только дерево «Источников», а список «Файлов» в режиме дерева (FileManager, строки папки с треугольником)
+     * 16.0 код 79 (4PDA, wad72: «промежутки в дереве у меня не меняются»): код 75 выровнял только дерево «Источников», а список «Файлов» в режиме дерева (FileManager, строки папки с треугольником)
      * остался прежним (на A14 видимые промежутки точка-стрелка и стрелка-значок различались, цифры в журнале отчёта). Поле стрелки теперь 18 dp (компактно) или 22 dp, видимый треугольник 12 dp стоит в нём не по центру, а с отступом слева:
      * промежутки между краем точки, видимой частью треугольника и значком равны (закрытый и раскрытый треугольник считаются отдельно), общая ширина строки не меняется.
      */
@@ -529,7 +529,7 @@ object Thumbs {
 
     /**
      * Значок самого приложения из APK. null: файл не читается или значка нет.
-     * 16.0 код 79: порядок способов и подробная причина в журнале по каждому:
+     * 16.0 код 79 (4PDA, wad72: Android 16, realme UI 7: «у обоих просто значки APK»): порядок способов и подробная причина в журнале по каждому:
      * 1) система (getPackageArchiveInfo + loadIcon; значок «по умолчанию» и исключения не принимаются за успех, вместо loadIcon пробуется прямой getDrawableForDensity),
      * 2) свой разбор архива: манифест + таблица ресурсов resources.arsc (ApkIconRes и ApkIconDraw: картинки с любыми именами, адаптивные, векторные значки),
      * 3) прежний запасной способ: картинка с именем ic_launcher/icon из zip.
@@ -817,7 +817,7 @@ fun FileTypeIcon(name: String, ext: String, localPath: String?, size: Dp, modifi
     }
     val apkOn = UiPrefs.apkIcons
     LaunchedEffect(localPath, other, remote?.key, apkOn) {
-        // 20.11.2026: настройка «Значок приложения у .apk» выключена: у APK обычный значок типа
+        // 20.11.2026 (wad72): настройка «Значок приложения у .apk» выключена: у APK обычный значок типа
         if (cat == FCat.APK && !apkOn) { bmp = null; Thumbs.apkBranch(name, localPath, "настройка «Значок приложения у .apk» выключена"); return@LaunchedEffect }
         if (cat == FCat.APK && localPath == null && remote == null) Thumbs.apkBranch(name, null, "нет пути и нет удалённого источника (localPath=null, remote=null): значок не запрашивается")
         if (localPath == null && remote != null && other == null && cat == FCat.APK) {
@@ -975,7 +975,7 @@ fun FolderColorDialog(title: String, current: Int?, showReset: Boolean, onPick: 
 fun FilesLookSection() {
     FilesBgMusicSetting(); FilesWifiAutoSetting(); FilesThumbsSetting()
     InstallerDefaultSetting()   // 10.0: «Установщик по умолчанию» вместо «Спрашивать, чем устанавливать»
-    CloudModuleSetting(); CloudModuleAutoSetting(); CloudBgSetting()
+    CloudModuleSetting(); CloudModuleAutoSetting()
     NarrowFontSetting(); CustomFontSetting()
     FilesOpenAsSetting(); FilesDirTapSetting(); FilesFolderColorSetting(); FilesTypeIconsSetting()
 }
@@ -1036,14 +1036,6 @@ fun CloudModuleSetting() {
         confirmButton = { TextButton({ cmDel = false; Fm.scope.launch { Fm.say(CloudModule.uninstall(ctx)) } }) { FloorText(androidx.compose.ui.res.stringResource(R.string.cmu_remove)) } },
         dismissButton = { TextButton({ cmDel = false }) { FloorText(androidx.compose.ui.res.stringResource(R.string.btn_cancel)) } },
     )
-}
-
-/** 26.11.2026: движок облаков постоянной службой (папки открываются быстрее). */
-@Composable
-fun CloudBgSetting() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var on by remember { mutableStateOf(CloudDaemon.enabled(ctx)) }
-    SettingSwitch(on, { on = it; CloudDaemon.setEnabled(ctx, it) }, androidx.compose.ui.res.stringResource(R.string.set_cloud_bg), androidx.compose.ui.res.stringResource(R.string.set_cloud_bg_hint))
 }
 
 @Composable

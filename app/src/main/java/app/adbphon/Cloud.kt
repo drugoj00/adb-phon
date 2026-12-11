@@ -240,7 +240,7 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
 
     /** 26.11.2026: новая папка в облаке. */
     suspend fun mkdirCloud(path: String) {
-        val r = Rclone.run(ctx, listOf("mkdir", spec(path)) + Rclone.common, 120_000)
+        val r = CloudTrash.viaService(ctx, remote, "operations/mkdir", org.json.JSONObject().put("fs", "$remote:").put("remote", path.trim('/')), listOf("mkdir", spec(path)) + Rclone.common, 120_000)
         if (!r.ok) throw java.io.IOException(Rclone.reason(r))
     }
 
@@ -249,7 +249,9 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         val parent = to.trimEnd('/').substringBeforeLast('/', "")
         val name = to.trimEnd('/').substringAfterLast('/')
         if (list(parent.ifEmpty { "/" }).any { it.name == name }) throw java.io.IOException(ctx.getString(R.string.fm_err_exists))
-        val r = Rclone.run(ctx, listOf("moveto", spec(from), spec(to)) + Rclone.common, 30 * 60_000L)
+        val r = CloudTrash.viaService(ctx, remote, "operations/movefile",
+            org.json.JSONObject().put("srcFs", "$remote:").put("srcRemote", from.trim('/')).put("dstFs", "$remote:").put("dstRemote", to.trim('/')),
+            listOf("moveto", spec(from), spec(to)) + Rclone.common, 30 * 60_000L)
         if (!r.ok) throw java.io.IOException(Rclone.reason(r))
     }
 
@@ -377,14 +379,22 @@ class CloudFs(private val remote: String, private val display: String) : RemoteF
         val t = path.trim('/')
         val inTrash = t == CloudTrash.DIR || t.startsWith(CloudTrash.DIR + "/")
         val res = deleteInner(path, isDir, permanent, size, type, inTrash)
-        if (res == null) CloudTrash.invalidate(remote) // число и список «Корзины» в дереве пересчитаются
+        if (res == null) {
+            CloudTrash.invalidate(remote) // число и список «Корзины» в дереве пересчитаются
+            // 11.12.2026 (владелица: удалилось, но в списке осталось до перезапуска): удалённое убирается и из сохранённого списка папки
+            withContext(Dispatchers.IO) { CloudListCache.removeEntry(ctx, remote, parent(path) ?: "/", t.substringAfterLast('/')) }
+        }
         return res
     }
 
     private suspend fun deleteInner(path: String, isDir: Boolean, permanent: Boolean, size: Long, type: String?, inTrash: Boolean): String? {
         if (!permanent && !inTrash && CloudTrash.mode(type) == CloudTrash.OWN) return CloudTrash.moveIn(ctx, remote, path, isDir, size)
         val flag = if (permanent || inTrash) CloudTrash.hardFlag(type) else null
-        val r = Rclone.run(ctx, listOf(if (isDir) "purge" else "deletefile", spec(path)) + listOfNotNull(flag) + Rclone.common, 60 * 60_000L)
+        // служба: ключ «навсегда» передаётся настройкой облака в имени («облако,hard_delete=true:»), остальное как у обычного запуска
+        val opt = when (flag) { "--drive-use-trash=false" -> ",use_trash=false"; "--mega-hard-delete", "--onedrive-hard-delete", "--yandex-hard-delete" -> ",hard_delete=true"; else -> "" }
+        val r = CloudTrash.viaService(ctx, remote, if (isDir) "operations/purge" else "operations/deletefile",
+            org.json.JSONObject().put("fs", "$remote$opt:").put("remote", path.trim('/')),
+            listOf(if (isDir) "purge" else "deletefile", spec(path)) + listOfNotNull(flag) + Rclone.common, 60 * 60_000L)
         return if (r.ok) null else CloudErr.fromText(ctx, r.err + "\n" + r.out, CloudIcons.typeOfRemote(ctx, remote)).message
     }
 

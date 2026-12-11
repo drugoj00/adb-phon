@@ -150,6 +150,13 @@ object CloudTrash {
     private suspend fun lrun(ctx: Context, remote: String, args: List<String>, timeoutMs: Long = 120_000): Rclone.Result =
         CloudFs.lockOf(remote).withLock { Rclone.run(ctx, args, timeoutMs) }
 
+    /** Операция через постоянную службу облаков (без нового входа); службы нет или она не справилась: прежний отдельный запуск движка. */
+    suspend fun viaService(ctx: Context, remote: String, method: String, body: JSONObject, args: List<String>, timeoutMs: Long): Rclone.Result =
+        CloudFs.lockOf(remote).withLock {
+            val r = try { CloudDaemon.call(ctx, method, body, timeoutMs.toInt().coerceAtLeast(1000)) } catch (e: NetTimeout) { throw e } catch (e: Throwable) { null }
+            if (r != null && r.ok) r else Rclone.run(ctx, args, timeoutMs)
+        }
+
     // ---------- родная корзина (Google Диск) ----------
 
     suspend fun list(ctx: Context, remote: String): List<TItem> {
@@ -211,13 +218,18 @@ object CloudTrash {
         val tmp = File(ctx.cacheDir, "trashmeta_${System.nanoTime()}.json")
         try {
             tmp.writeText(meta.toString())
-            val r1 = lrun(ctx, remote, listOf("copyto", tmp.absolutePath, spec(remote, "$DIR/$id/meta.json")) + Rclone.common, 120_000)
+            val r1 = viaService(ctx, remote, "operations/copyfile",
+                JSONObject().put("srcFs", tmp.parentFile!!.absolutePath).put("srcRemote", tmp.name).put("dstFs", "$remote:").put("dstRemote", "$DIR/$id/meta.json"),
+                listOf("copyto", tmp.absolutePath, spec(remote, "$DIR/$id/meta.json")) + Rclone.common, 120_000)
             if (!r1.ok) return ctx.getString(R.string.tr_move_fail, errText(ctx, remote, r1))
         } catch (e: Throwable) {
             return ctx.getString(R.string.tr_move_fail, e.message ?: e.javaClass.simpleName)
         } finally { tmp.delete() }
         val r2 = try {
-            lrun(ctx, remote, listOf("moveto", spec(remote, clean), spec(remote, "$DIR/$id/$stored")) + Rclone.common, 60 * 60_000L)
+            viaService(ctx, remote, if (isDir) "sync/move" else "operations/movefile",
+                if (isDir) JSONObject().put("srcFs", "$remote:$clean").put("dstFs", "$remote:$DIR/$id/$stored").put("deleteEmptySrcDirs", true)
+                else JSONObject().put("srcFs", "$remote:").put("srcRemote", clean).put("dstFs", "$remote:").put("dstRemote", "$DIR/$id/$stored"),
+                listOf("moveto", spec(remote, clean), spec(remote, "$DIR/$id/$stored")) + Rclone.common, 60 * 60_000L)
         } catch (e: Throwable) {
             AppLog.note("корзина: перенос $clean в $DIR/$id не удался: ${e.javaClass.simpleName}")
             runCatching { dropMeta(ctx, remote, id) }
