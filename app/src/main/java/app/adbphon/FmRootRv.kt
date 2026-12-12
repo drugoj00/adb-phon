@@ -702,11 +702,11 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         val big = if (tv) 1.15f else 1f
         title.text = model.title
         if (rr.err) { title.maxLines = 9; title.applyStyle(e, 13f * big, 24f, 400, e.error) }
-        else { title.maxLines = 3; title.applyStyle(e, (if (lv > 0) 14f else 15f) * big, 24f, 700, e.content) }
+        else { title.maxLines = 3; title.applyStyle(e, 14f * big, 24f, 700, e.content) }
         val narrowRow = !tv && e.narrowW
         if (model.sub.isNotEmpty()) {
             sub.visibility = VISIBLE; sub.text = model.sub
-            sub.applyStyle(e, (if (narrowRow && rr.dateRaw != null) 10f else 11f) * big, 13f * big, 600, e.alpha(e.content, .65f))
+            sub.applyStyle(e, (if (lv == 0 || (narrowRow && rr.dateRaw != null)) 10f else 11f) * big, 13f * big, 600, e.alpha(e.content, .65f))
         } else sub.visibility = GONE
         // полоска занятого места
         if (rr.total > 0) {
