@@ -68,6 +68,19 @@
     <string name="ii_ph_system_hint">Tap “Install” or “Update” in the Android system window. There is no need to start the installation again.</string>
     <string name="ii_slow_hint">On a slow device installation takes a few minutes. There is no need to tap again.</string>
     <string name="ii_busy_wait">This file is already being installed, the result will appear here. There is no need to start it again.</string>
+    <string name="ii_reinstall">Reinstall</string>
+    <string name="ii_older_name">Version name is lower than the installed %2$s (new: %1$s). Android accepts it and keeps the data; you can also remove the app with its data and install this one.</string>
+    <string name="apps_sort">Sort</string>
+    <string name="apps_sort_name">By name</string>
+    <string name="apps_sort_installed">By install date (newest first)</string>
+    <string name="apps_sort_updated">By update date (newest first)</string>
     <string name="ii_already">Already installed: version %1$s (%2$d)</string>
     <string name="ii_already_short">Already installed</string>
+    <string name="ii_sig_wipe">Different signature: it will not install over the installed app. The installed app can be removed together with its data and this one installed: the data is lost, the current version is saved as a copy and restored if the install fails.</string>
+    <string name="ii_sig_wipe_refused">Different signature, not installed. For a single APK use the button "Replace, delete data" in the install window (the data is lost, a copy of the current version is kept)</string>
+    <string name="ii_confirm_sigwipe">Replace, delete data</string>
+    <string name="ii_sig_need_link">Different signature: it will not install over the installed app. Connect ADB-phon to this phone (the Link tab): then the installed app can be removed together with its data and this one installed.</string>
+    <string name="ii_replace_go">Remove and install</string>
+    <string name="ii_replace_wait">Confirm the removal in the Android window. The install continues by itself after that. The app data is lost.</string>
+    <string name="ii_replace_cancelled">Removal was not confirmed, nothing was installed</string>
 </resources>
