@@ -14,6 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,6 +95,7 @@ private class IntakeData(val files: List<ApkFile>, val metas: Map<String, ApkMet
 /** Ключи защиты от повторного запуска: системная сессия и «adb:»-путь (ADB/root) одного и того же пакета и файла. */
 private fun IntakeData.allKeys(): List<String> = keys + keys.map { "adb:$it" }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
     val ctx = LocalContext.current
@@ -172,6 +175,8 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
     fun go(wipe: Boolean) {
         val d = data ?: return
         if (stage != 1) return                         // повторное нажатие, пока идёт установка, игнорируется
+        // 39.0 (снимок владелицы, Rotation Control Pro 8.4.0 с minSdk 32 на Android 10): системное окно отвечало только «Не удалось обработать пакет»; теперь причина называется сразу
+        d.metas.values.firstOrNull { it?.needsNewerAndroid == true }?.let { tm -> resultOk = false; resultText = app.getString(R.string.ii_minsdk_bad, tm.minSdk, android.os.Build.VERSION.SDK_INT); stage = 3; return }
         // 15.0 код 75: это только СПОСОБ (через ADB без системного запроса или системным установщиком); окно с сведениями, способом, ходом и итогом показано всегда
         val silent = viaAdb
         lockedVia = silent
@@ -221,6 +226,35 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
         }
     }
 
+    // 39.0 (снимок владелицы, Rotation Control Pro: «Другая подпись: поверх установленного не встанет»): после отказа системы кнопка «Удалить и установить»
+    var replacing by remember { mutableStateOf(false) }
+    fun replaceInstalled() {
+        val d = data ?: return
+        val pkg = d.meta?.pkg ?: return
+        val files = d.files.flatMap { it.parts ?: listOfNotNull(it.file) }
+        if (files.isEmpty() || replacing) return
+        replacing = true
+        if (stage != 3) { stage = 3; resultOk = false; resultText = "" }   // 39.0: кнопка может быть нажата и в окне до установки
+        InstallGuard.scope.launch {
+            if (viaAdb) {
+                val r = replaceInstalled(app, pkg, files)
+                resultOk = r == "Success"; resultText = if (resultOk) "" else r.removePrefix("FAIL:")
+                replacing = false
+            } else {
+                resultText = app.getString(R.string.ii_replace_wait)
+                withContext(Dispatchers.Main) { runCatching { act?.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                var gone = false
+                for (i in 0 until 180) {
+                    kotlinx.coroutines.delay(1000)
+                    if (runCatching { app.packageManager.getPackageInfo(pkg, 0) }.isFailure) { gone = true; break }
+                }
+                replacing = false
+                if (gone) { withContext(Dispatchers.Main) { act?.let { a -> runCatching { a.startActivity(Intent(a, ApkIntakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }; stage = 1; go(false) } }
+                else resultText = app.getString(R.string.ii_replace_cancelled)
+            }
+        }
+    }
+
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (stage != 2) close() },
@@ -235,7 +269,7 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
         ) {
             val d = data
             val m = d?.meta
-            val already = d != null && stage == 1 && !busyNow && d.metas.isNotEmpty() && d.metas.values.all { it?.kind == ApkMeta.Kind.SAME }
+            val already = d != null && stage == 1 && !busyNow && d.metas.isNotEmpty() && d.metas.values.all { it?.kind == ApkMeta.Kind.SAME && !it.sigDiffers }
             val launch = if (m != null && (already || (stage == 3 && resultOk))) app.packageManager.getLaunchIntentForPackage(m.pkg) else null
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp)) {
                 Column(Modifier.weight(1f, fill = false).barScroll(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -280,8 +314,9 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
                             Text(stringResource(R.string.silent_win_size, mbSize) + (if (nParts != null) " · " + stringResource(R.string.ii_parts, nParts) else ""), fontSize = 12.sp, lineHeight = 15.sp)
                             d.files.firstNotNullOfOrNull { it.missLang }?.let { ml -> Text(stringResource(R.string.ii_lang_missing, ml), fontSize = 12.sp, lineHeight = 15.sp, color = Color(0xFFE65100), fontWeight = FontWeight.Medium) }
                             Text(stringResource(R.string.silent_win_method, methodName), fontSize = 12.sp, lineHeight = 15.sp)
-                            if (m.sigDiffers) Text(stringResource(R.string.ii_sig_diff), fontSize = 12.sp, lineHeight = 15.sp, color = bad)
+                            if (m.sigDiffers) Text(stringResource(if (m.sigReplaceable) R.string.ii_sig_wipe else if (m.sigNeedsLink) R.string.ii_sig_need_link else R.string.ii_sig_diff), fontSize = 12.sp, lineHeight = 15.sp, color = bad)
                             if (m.needsNewerAndroid) Text(stringResource(R.string.ii_minsdk_bad, m.minSdk, android.os.Build.VERSION.SDK_INT), fontSize = 12.sp, lineHeight = 15.sp, color = bad)
+                            if (m.olderByName) Text(stringResource(R.string.ii_older_name, m.verName, m.curName ?: ""), fontSize = 12.sp, lineHeight = 15.sp, color = bad)
                             if (m.kind == ApkMeta.Kind.DOWNGRADE) Text(stringResource(if (m.downgradeNeedsWipe) R.string.ii_down_wipe_short else R.string.ii_down_title), fontSize = 12.sp, lineHeight = 15.sp, color = bad)
                         }
                     }
@@ -318,21 +353,28 @@ private fun IntakeScreen(uri: Uri, mime: String?, close: () -> Unit) {
                 // закреплённые кнопки: всегда видны, прокручивается только содержимое выше
                 Spacer(Modifier.height(4.dp))
                 when (stage) {
-                    1 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    1 -> FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (busyNow || already) {
                             TextButton(close, Modifier.focusRequester(mainFocus), shape = PILL_TEXT_SHAPE) { Text(stringResource(R.string.ii_close)) }
+                            // 39.0 (снимок владелицы 14.12): «даже если та же версия, всё равно надо переустановить»
+                            if (already && !busyNow) TextButton({ go(false) }, shape = PILL_TEXT_SHAPE) { Text(stringResource(R.string.ii_reinstall)) }
                             if (launch != null) Button({ runCatching { act?.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; close() }, shape = PILL_SHAPE) { Text(stringResource(R.string.fm_open)) }
                         } else {
                             TextButton(close, shape = PILL_TEXT_SHAPE) { Text(stringResource(R.string.btn_cancel)) }
+                            // 39.0 (владелица: «при понижении не спрашивает - Удалить и Установить»): при понижении версии, и по названию тоже, выбор есть сразу
+                            if (m != null && m.offerReplace && d.files.singleOrNull()?.parts == null && !replacing) TextButton({ replaceInstalled() }, shape = PILL_TEXT_SHAPE) { Text(stringResource(R.string.ii_replace_go), fontSize = 13.sp) }
                             when {
+                                m != null && m.needsNewerAndroid -> {}
                                 m != null && m.curPlainSystem && m.kind == ApkMeta.Kind.DOWNGRADE -> {}
+                                m != null && m.sigReplaceable && d.files.singleOrNull()?.parts == null -> Button({ go(true) }, Modifier.focusRequester(mainFocus), shape = PILL_SHAPE) { Text(stringResource(R.string.ii_confirm_sigwipe), fontSize = 13.sp) }
                                 m != null && m.downgradeNeedsWipe -> Button({ go(true) }, Modifier.focusRequester(mainFocus), shape = PILL_SHAPE) { Text(stringResource(R.string.ii_confirm_wipe), fontSize = 13.sp) }
                                 else -> Button({ go(false) }, Modifier.focusRequester(mainFocus), shape = PILL_SHAPE) { Text(stringResource(R.string.ii_confirm_go)) }
                             }
                         }
                     }
-                    3 -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    3 -> FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         TextButton(close, Modifier.focusRequester(mainFocus), shape = PILL_TEXT_SHAPE) { Text(stringResource(R.string.ii_close)) }
+                        if (!resultOk && !replacing && (resultText.contains("UPDATE_INCOMPATIBLE") || resultText.contains("VERSION_DOWNGRADE")) && data?.meta != null && (data?.meta?.curPlainSystem != true)) Button({ replaceInstalled() }, shape = PILL_SHAPE) { Text(stringResource(R.string.ii_replace_go), fontSize = 13.sp) }
                         // «Открыть» только по нажатию
                         if (launch != null) Button({ runCatching { act?.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; close() }, shape = PILL_SHAPE) { Text(stringResource(R.string.fm_open)) }
                     }

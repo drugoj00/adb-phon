@@ -358,6 +358,20 @@ object ApkIconRes {
         }
     }.getOrNull()
 
+    /** 39.0: сведения из двоичного манифеста, когда PackageManager файл не разбирает (например, нужен Android новее установленного). */
+    class ManifestInfo(val pkg: String, val minSdk: Int, val verName: String?, val verCode: Long)
+
+    fun manifestInfo(path: String): ManifestInfo? = runCatching {
+        ZipFile(path).use { z ->
+            val man = ZipSrc(z).read("AndroidManifest.xml", MAX_MANIFEST) ?: return@use null
+            val root = parseAxml(man) ?: return@use null
+            if (root.name != "manifest") return@use null
+            val pkg = root.attrs.firstOrNull { it.name == "package" }?.raw ?: return@use null
+            val min = flat(root).firstOrNull { it.name == "uses-sdk" }?.attrs?.firstOrNull { it.name == "minSdkVersion" }?.data ?: 0
+            ManifestInfo(pkg, min, root.attrs.firstOrNull { it.name == "versionName" }?.raw, (root.attrs.firstOrNull { it.name == "versionCode" }?.data ?: 0).toLong() and 0xFFFFFFFFL)
+        }
+    }.getOrNull()
+
     /** Разбор значка APK. [Result.root] null: в архиве не нашлось, причина в [Result.trace]. */
     fun resolve(z: ZipFile): Result = resolve(ZipSrc(z))
 

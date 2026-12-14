@@ -1175,12 +1175,14 @@ fun AppsScreen(vm: MainViewModel) {
             ) {
                 filters.forEach { (f, s) -> FilterChip(vm.filter == f, { vm.filter = f }, { Text(stringResource(s), fontSize = 12.sp, maxLines = 1) }) }
                 InstallSourceFilterChip(vm.visibleNoSrc())   // 10.0: фильтр по источнику установки
+                AppSortChip(vm)   // 39.0: сортировка по дате
             }
         } else Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             filters.forEach { (f, s) ->
                 FilterChip(vm.filter == f, { vm.filter = f }, { Text(stringResource(s), fontSize = 12.sp, maxLines = 1) })
             }
             InstallSourceFilterChip(vm.visibleNoSrc())   // 10.0: фильтр по источнику установки
+            AppSortChip(vm)   // 39.0: сортировка по дате
         }
         if (vm.filter == Filter.BLOAT) {
             Text(stringResource(R.string.bloat_hint), fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
@@ -1275,6 +1277,9 @@ fun AppsScreen(vm: MainViewModel) {
                                 add(stringResource(Debloat.riskLabel(b.risk)))
                             }
                             if (a.version.isNotEmpty()) add("v${a.version}")
+                            // 39.0: при сортировке по дате в строке показана эта дата
+                            val dt = when (vm.appSort) { AppSort.INSTALLED -> a.installedAt; AppSort.UPDATED -> a.updatedAt; else -> 0L }
+                            if (dt > 0L) add(java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(dt)))
                         }
                         // вторая строка: пакет и версия серым, метки («система», «мусор», «безопасно»…) цветом
                         val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f)

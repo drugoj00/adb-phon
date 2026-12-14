@@ -30,7 +30,13 @@ data class AppEntry(
     val installed: Boolean,
     val version: String,
     val paths: List<String>,
+    /** 39.0: дата первой установки и последнего обновления (мс), для сортировки «Софта» по дате. */
+    val installedAt: Long = 0L,
+    val updatedAt: Long = 0L,
 )
+
+/** 39.0 (просьба владелицы «где в софте сортировка по дате?»): порядок списка приложений. */
+enum class AppSort { NAME, INSTALLED, UPDATED }
 
 /** Пакеты, без которых телефон перестаёт работать: действия над ними блокируются. */
 val PROTECTED = setOf(
@@ -55,6 +61,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var query by mutableStateOf("")
     var filter by mutableStateOf(Filter.USER)
+    /** 39.0: порядок списка «Софта» (по названию, по дате установки, по дате обновления); запоминается. */
+    var appSort by mutableStateOf(runCatching { AppSort.valueOf(ctx.getSharedPreferences("adbphon", android.content.Context.MODE_PRIVATE).getString("apps_sort", "NAME") ?: "NAME") }.getOrDefault(AppSort.NAME))
+        private set
+    fun chooseAppSort(v: AppSort) { appSort = v; ctx.getSharedPreferences("adbphon", android.content.Context.MODE_PRIVATE).edit().putString("apps_sort", v.name).apply() }
     var selected by mutableStateOf<Set<String>>(emptySet())
 
     val consoleLines = mutableStateListOf<String>()
@@ -558,6 +568,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         installed = ai.flags and FLAG_INSTALLED != 0,
                         version = pi.versionName ?: "",
                         paths = paths,
+                        installedAt = pi.firstInstallTime,
+                        updatedAt = pi.lastUpdateTime,
                     )
                 }.sortedBy { it.label.lowercase() }
             }
@@ -582,6 +594,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Filter.REMOVED -> !a.installed
                 Filter.ALL -> true
             } && (q.isEmpty() || a.label.lowercase().contains(q) || a.pkg.lowercase().contains(q))
+        }.let { l ->
+            when (appSort) {
+                AppSort.NAME -> l
+                AppSort.INSTALLED -> l.sortedByDescending { it.installedAt }
+                AppSort.UPDATED -> l.sortedByDescending { it.updatedAt }
+            }
         }
     }
 

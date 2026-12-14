@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 10.0 (wad72, 4PDA): откуда установлено приложение. Чистое сопоставление пакета-установщика с источником,
+ * 10.0: откуда установлено приложение. Чистое сопоставление пакета-установщика с источником,
  * без Android (проверяется юнит-тестом InstallSrcMapTest).
  */
 object InstallSrcMap {
@@ -157,6 +157,24 @@ fun InstallSourceFilterChip(apps: List<AppEntry>) {
             InstallSrcMap.Src.values().forEach { s ->
                 val n = counts[s] ?: 0
                 if (n > 0 || s == cur) DropdownMenuItem({ Text(InstallSource.label(ctx, s) + " ($n)", fontSize = 14.sp) }, { InstallSource.filter = s; open = false })
+            }
+        }
+    }
+}
+
+/** 39.0: сортировка списка «Софта»: по названию, по дате установки, по дате обновления. */
+@Composable
+fun AppSortChip(vm: MainViewModel) {
+    var open by remember { mutableStateOf(false) }
+    val cur = vm.appSort
+    val names = mapOf(AppSort.NAME to R.string.apps_sort_name, AppSort.INSTALLED to R.string.apps_sort_installed, AppSort.UPDATED to R.string.apps_sort_updated)
+    Box {
+        FilterChip(cur != AppSort.NAME, { open = true }, {
+            Text(stringResource(R.string.apps_sort) + ": " + stringResource(names.getValue(cur)) + " ▾", fontSize = 12.sp, maxLines = 1)
+        })
+        LDropdownMenu(open, { open = false }) {
+            AppSort.values().forEach { m ->
+                DropdownMenuItem({ Text(stringResource(names.getValue(m)), fontSize = 14.sp) }, { vm.chooseAppSort(m); open = false })
             }
         }
     }

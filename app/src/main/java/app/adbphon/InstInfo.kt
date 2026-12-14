@@ -62,11 +62,21 @@ class ApkMeta(
     val kind: Kind get() = when {
         curName == null -> Kind.NEW
         verCode > curCode -> Kind.UPDATE
+        // 39.0 (снимок владелицы, SmartLife 7.12.6 -> 7.14.3, у обоих код 2147483647): тот же код, но другое название версии: это обновление, а не «уже установлено»
+        verCode == curCode && curName != verName -> Kind.UPDATE
         verCode == curCode -> Kind.SAME
         else -> Kind.DOWNGRADE
     }
+    /** 39.0 (владелица, SmartLife 7.13.3 -> 7.12.6, коды 887 и 2147483647): по коду это обновление и Android примет, но название версии ниже установленной: по её словам это понижение, и нужен выбор «Удалить и установить». */
+    val olderByName: Boolean get() = curName != null && kind != Kind.DOWNGRADE && versionNameOlder(verName, curName)
+    /** Кнопку «Удалить и установить» можно предложить заранее: понижение по названию или по коду (без Android 14+, где для понижения уже есть своя кнопка), приложение не системное, запустится на этом Android. */
+    val offerReplace: Boolean get() = curName != null && !curPlainSystem && !needsNewerAndroid && !downgradeNeedsWipe && (olderByName || kind == Kind.DOWNGRADE)
     /** Подписи есть с обеих сторон и не совпадают: поверх установленного приложение не встанет. */
     val sigDiffers: Boolean get() = curName != null && sigs.isNotEmpty() && curSigs.isNotEmpty() && sigs != curSigs
+    /** 39.0: подпись другая, приложение не системное, новое запустится на этом Android, связь ADB/root есть (без неё системное окно всё равно откажет): остаётся «удалить с данными и поставить это» (копия текущей версии сохраняется и возвращается при неудаче). */
+    val sigReplaceable: Boolean get() = sigDiffers && !curPlainSystem && !needsNewerAndroid && Adb.isConnected && !FmIo.remote
+    /** 39.0: подпись другая и заменить можно, но связи ADB/root с этим телефоном нет: нужно подключиться на вкладке «Связь». */
+    val sigNeedsLink: Boolean get() = sigDiffers && !curPlainSystem && !needsNewerAndroid && !sigReplaceable
     val sigSame: Boolean get() = curName != null && sigs.isNotEmpty() && curSigs.isNotEmpty() && sigs == curSigs
     val addedPerms: List<String> get() = if (curName == null) emptyList() else (perms - curPerms).sorted()
     val removedPerms: List<String> get() = if (curName == null) emptyList() else (curPerms - perms).sorted()
@@ -78,6 +88,18 @@ class ApkMeta(
     val downgradeNeedsWipe: Boolean get() = kind == Kind.DOWNGRADE && !curPlainSystem && Build.VERSION.SDK_INT >= 34 && !curDebuggable
     /** Android 14+ с root: понижение с сохранением данных идёт через копию данных (tar), удаление, установку старой версии и возврат данных. */
     val downgradeKeepsData: Boolean get() = downgradeNeedsWipe && Adb.isRoot
+}
+
+/** Сравнение названий версий по числам («7.12.6» ниже «7.13.3»); если чисел нет, считаются неизвестными (false). */
+internal fun versionNameOlder(a: String, b: String): Boolean {
+    fun nums(x: String) = Regex("\\d+").findAll(x).map { it.value.toLongOrNull() ?: 0L }.toList()
+    val na = nums(a); val nb = nums(b)
+    if (na.isEmpty() || nb.isEmpty()) return false
+    for (i in 0 until maxOf(na.size, nb.size)) {
+        val x = na.getOrElse(i) { 0L }; val y = nb.getOrElse(i) { 0L }
+        if (x != y) return x < y
+    }
+    return false
 }
 
 object ApkInfo {
@@ -96,7 +118,7 @@ object ApkInfo {
 
     fun read(ctx: Context, path: String): ApkMeta? = runCatching {
         val pm = ctx.packageManager
-        val pi = pm.getPackageArchiveInfo(path, flags()) ?: return@runCatching null
+        val pi = pm.getPackageArchiveInfo(path, flags()) ?: return@runCatching tooNewStub(ctx, path)
         val ai = pi.applicationInfo ?: return@runCatching null
         ai.sourceDir = path; ai.publicSourceDir = path
         // 03.12.2026: у старых apk (например, Android Terminal Emulator 1.0.52) loadLabel отдаёт путь ресурса «res/color/...xml» вместо названия: такая подпись отбрасывается
@@ -118,6 +140,22 @@ object ApkInfo {
             cur?.applicationInfo?.flags ?: 0,
         )
     }.getOrNull()
+
+    /**
+     * 39.0 (снимок владелицы, Rotation Control Pro 8.4.0, minSdk 32, на Android 10): PackageManager такой файл не разбирает и системное окно отвечало
+     * «Не удалось обработать пакет». Если файл читается как APK и требует Android новее этого, возвращаются сведения из манифеста (название пакета и нужный API),
+     * чтобы окно показало причину, а установка не начиналась.
+     */
+    private fun tooNewStub(ctx: Context, path: String): ApkMeta? {
+        val mi = ApkIconRes.manifestInfo(path) ?: return null
+        if (mi.minSdk <= Build.VERSION.SDK_INT) return null
+        val cur = runCatching { ctx.packageManager.getPackageInfo(mi.pkg, 0) }.getOrNull()
+        return ApkMeta(
+            mi.pkg, mi.pkg, mi.verName ?: "?", mi.verCode, mi.minSdk, null, emptySet(), emptySet(),
+            cur?.let { it.versionName ?: "?" }, cur?.let { codeOf(it) } ?: 0L, emptySet(), emptySet(),
+            0, 0, 0, runCatching { File(path).length() }.getOrDefault(0L), 0L, 0,
+        )
+    }
 
     /** Сведения о пакете из списка установки; null, если файл ещё не на устройстве (флешка, сетевая папка) или не читается. */
     fun readFor(ctx: Context, f: ApkFile): ApkMeta? {
@@ -304,7 +342,7 @@ fun ApkInfoBlock(f: ApkFile, m: ApkMeta?, full: Boolean, modifier: Modifier = Mo
                 else if (m.downgradeNeedsWipe) { if (full) HintTitle(stringResource(R.string.ii_down_wipe_short), stringResource(R.string.ii_down_wipe), titleColor = bad, titleSize = 11.sp, titleWeight = FontWeight.Bold, hintColor = bad, hintSize = 11.sp) else Text(stringResource(R.string.ii_down_wipe_short), color = bad, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 else HintTitle(stringResource(R.string.ii_down_title), stringResource(R.string.ii_down_note), titleColor = warn, titleSize = 11.sp, titleWeight = FontWeight.Bold, hintColor = warn, hintSize = 11.sp)
             }
-            if (m.sigDiffers) Text(stringResource(R.string.ii_sig_diff), color = bad, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (m.sigDiffers) Text(stringResource(if (m.sigReplaceable) R.string.ii_sig_wipe else if (m.sigNeedsLink) R.string.ii_sig_need_link else R.string.ii_sig_diff), color = bad, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (m.needsNewerAndroid) Text(stringResource(R.string.ii_minsdk_bad, m.minSdk, Build.VERSION.SDK_INT), color = bad, fontSize = 11.sp)
             if (full) {
                 PermList(R.string.ii_perms_added, m.addedPerms, "+ ", ok)
@@ -404,13 +442,18 @@ private fun friendlyRes(code: String?): Int? {
  * (со всеми частями), при неудаче установки возвращается из копии (данные при этом не восстанавливаются).
  * Возвращает "Success" или причину отказа.
  */
-private suspend fun wipeDowngrade(ctx: Context, pkg: String, apk: File): String {
-    if (Adb.isRoot) return keepDataDowngrade(ctx, pkg, apk)
+private suspend fun wipeDowngrade(ctx: Context, pkg: String, apk: File, allowRoot: Boolean = true): String = wipeReplace(ctx, pkg, listOf(apk), allowRoot)
+
+/** 39.0: замена установленного приложения файлами (один APK или части набора) с удалением данных; для окна приёма APK после отказа «другая подпись». Возвращает "Success" или "FAIL:причина". */
+suspend fun replaceInstalled(ctx: Context, pkg: String, files: List<File>): String = wipeReplace(ctx, pkg, files, allowRoot = false)
+
+private suspend fun wipeReplace(ctx: Context, pkg: String, apks: List<File>, allowRoot: Boolean): String {
+    if (allowRoot && Adb.isRoot) return keepDataDowngrade(ctx, pkg, apks.first())
     val copy = runCatching { AppBackups.save(ctx, pkg) }.getOrNull()
         ?: return "FAIL:" + ctx.getString(R.string.ii_wipe_nocopy)
     val u = Adb.shell("pm uninstall --user 0 $pkg")
     if (!u.contains("Success", true)) return "FAIL:" + ctx.getString(R.string.ii_wipe_uninstall_failed) + ": " + u.lines().firstOrNull { it.isNotBlank() }.orEmpty().take(100)
-    val r = Adb.installFiles(listOf(apk), "-r")
+    val r = Adb.installFiles(apks, "-r")
     if (r.contains("Success", true)) return "Success"
     val back = Adb.installFiles(copy.files, "-r")
     val why = friendlyReason(ctx, r)
@@ -459,7 +502,10 @@ suspend fun installWithProgress(ctx: Context, files: List<ApkFile>, metas: Map<S
                 // 22.11.2026 (18.0): уведомление Android с полосой хода и итогом (на ТВ и при выключенных уведомлениях не создаётся)
                 val nt = if (notify) InstallNotify.begin(ctx, "adb:" + (meta?.pkg ?: f0.name) + "|" + i, meta?.label ?: f0.name, meta?.verName, meta?.pkg) else null
                 try {
-                    if (meta != null && meta.sigDiffers) throw IllegalStateException(ctx.getString(R.string.ii_sig_fail))
+                    if (meta != null && meta.needsNewerAndroid) throw IllegalStateException(ctx.getString(R.string.ii_minsdk_bad, meta.minSdk, Build.VERSION.SDK_INT))
+                    // 39.0: другая подпись: одиночный APK можно заменить с удалением данных (кнопка в окне), остальное по-прежнему отказ
+                    val sigWipe = meta != null && meta.sigReplaceable && wipe && f0.parts == null
+                    if (meta != null && meta.sigDiffers && !sigWipe) throw IllegalStateException(ctx.getString(if (meta.sigReplaceable && f0.parts == null) R.string.ii_sig_wipe_refused else R.string.ii_sig_fail))
                     if (meta != null && meta.kind == ApkMeta.Kind.DOWNGRADE && meta.curPlainSystem) throw IllegalStateException(ctx.getString(R.string.ii_down_system))
                     if (meta != null && meta.downgradeNeedsWipe && !wipe) throw IllegalStateException(ctx.getString(R.string.ii_down_wipe_refused))
                     val parts = f0.parts
@@ -473,7 +519,7 @@ suspend fun installWithProgress(ctx: Context, files: List<ApkFile>, metas: Map<S
                         if (!ok) reason = if (raw.isNotBlank()) friendlyReason(ctx, raw) else ctx.getString(R.string.ii_fail_generic)
                     } else {
                         val f = Batch.materialize(f0)
-                        val local: File? = f.file ?: if (meta?.kind == ApkMeta.Kind.DOWNGRADE) {
+                        val local: File? = f.file ?: if (meta?.kind == ApkMeta.Kind.DOWNGRADE || sigWipe) {
                             File(File(ctx.cacheDir, "batch").apply { mkdirs() }, "dg_" + System.nanoTime() + ".apk").also { out ->
                                 ctx.contentResolver.openInputStream(f.uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                             }
@@ -481,7 +527,9 @@ suspend fun installWithProgress(ctx: Context, files: List<ApkFile>, metas: Map<S
                         val total = (local?.length() ?: f.size).coerceAtLeast(1L)
                         Adb.onInstallBytes = { n -> run.done = base + n.coerceAtMost(total); if (n >= total) { run.phase = 2; nt?.step(2, n, total) } else nt?.step(1, n, total) }
                         run.phase = 1
-                        val out: String = if (meta != null && meta.downgradeNeedsWipe && wipe && local != null) {
+                        val out: String = if (sigWipe && meta != null && local != null) {
+                            wipeDowngrade(ctx, meta.pkg, local, allowRoot = false)
+                        } else if (meta != null && meta.downgradeNeedsWipe && wipe && local != null) {
                             wipeDowngrade(ctx, meta.pkg, local)
                         } else if (meta != null && meta.kind == ApkMeta.Kind.DOWNGRADE && local != null) {
                             val r = AppBackups.installFiles(ctx, meta.pkg, listOf(local), meta.verCode)
@@ -532,6 +580,9 @@ fun InstallRunDialog(d: FmDlg.InstallRunDlg, close: () -> Unit) {
     )
 }
 
+/** 39.0: кнопка «Заменить, удалив данные» только для одиночного APK (наборы APKS/XAPK с другой подписью по-прежнему отказ). */
+private fun sigBtn(d: FmDlg.InstallConfirm, one: ApkMeta): Boolean = one.sigReplaceable && d.files.singleOrNull()?.parts == null
+
 /** Подтверждение после выбора ADB-phon установщиком: блок версий (как у App Manager) для каждого пакета и кнопки «Установить» / «Отмена». */
 @kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -560,8 +611,9 @@ fun InstallConfirmDialog(d: FmDlg.InstallConfirm, close: () -> Unit) {
     val confirmC: @Composable () -> Unit = {
         val one = d.files.singleOrNull()?.let { d.metas[it.name] }
         when {
+            d.metas.values.any { it?.needsNewerAndroid == true } -> {}
             one != null && one.curPlainSystem && one.kind == ApkMeta.Kind.DOWNGRADE -> {}
-            one != null && one.downgradeNeedsWipe -> TextButton({ close(); d.go(true) }) { Text(stringResource(if (one.downgradeKeepsData) R.string.ii_confirm_keep else R.string.ii_confirm_wipe)) }
+            one != null && (one.downgradeNeedsWipe || sigBtn(d, one)) -> TextButton({ close(); d.go(true) }) { Text(stringResource(if (sigBtn(d, one)) R.string.ii_confirm_sigwipe else if (one.downgradeKeepsData) R.string.ii_confirm_keep else R.string.ii_confirm_wipe)) }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton({ close(); InstBg.nextBackground = true; d.go(false) }) { Text(stringResource(R.string.ii_bg)) }
                 TextButton({ close(); d.go(false) }, Modifier.focusRequester(goFocus)) { Text(stringResource(R.string.ii_confirm_go)) }
@@ -581,7 +633,7 @@ fun InstallConfirmDialog(d: FmDlg.InstallConfirm, close: () -> Unit) {
                 androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.MaterialTheme.typography.titleLarge) { titleC() }
                 bodyC()
                 val one = d.files.singleOrNull()?.let { d.metas[it.name] }
-                val normal = !(one != null && ((one.curPlainSystem && one.kind == ApkMeta.Kind.DOWNGRADE) || one.downgradeNeedsWipe))
+                val normal = !d.metas.values.any { it?.needsNewerAndroid == true } && !(one != null && ((one.curPlainSystem && one.kind == ApkMeta.Kind.DOWNGRADE) || one.downgradeNeedsWipe || sigBtn(d, one)))
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
                     if (normal) {
                         TextButton({ close(); d.go(false) }, Modifier.focusRequester(goFocus)) { Text(stringResource(R.string.ii_confirm_go)) }
