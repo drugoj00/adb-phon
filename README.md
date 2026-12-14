@@ -16,22 +16,27 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 38.0.** [ADB-phon-38.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 39.0.** [ADB-phon-39.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `d3084c908b0c875bbfcb7ed7d57aebbc8e396632e1ae76d75b502459a9f51fc2`
+SHA-256: `e0af8a3de0d86935620dd35af3b0332a798a1d47af44d74a6d321d8480cdae16`
 
-## What's new in 38.0
+## What's new in 39.0
+
+Fixed and improved:
+
+- When the installed app has a different signature, the install windows offer "Replace and delete data": a copy is kept and restored if the install fails
+- If the system refuses ("Different signature" or "Version downgrade"), the intake window now has a "Remove and install" button: it works without an ADB link too, through the system uninstall
+- When an older version is being installed, "Remove and install" is shown right away, including when the version name is lower than the installed one
+- The "Already installed" window has a new "Reinstall" button
+- The same version code with a different version name is no longer shown as "Already installed" but as an update
+- If the app needs a newer Android, the window now says "Needs Android API ..." instead of "Failed to process package"
+- The Apps tab can be sorted by name, install date and update date; with a date sort the date is shown in the app row
+
+## What was new in 38.0
 
 Fixed and improved:
 
 - In the root of the Files tab (Device storage, Recent files, Recycle bin and other top-level rows) the font size now matches the nested rows and the Apps and Connect tabs: it used to be larger.
-
-## What was new in 37.0
-
-Fixed and improved:
-
-- Font size on the Apps and Connect tabs now matches the size set for Files: it used to be 1-2 points larger.
-- The progress bar in the install and update window shows progress: while Android waits for you to tap Install or Update, it slowly creeps forward and never reaches the end, and after the tap it follows the installation progress.
 
 ## What was new in 27.0
 
@@ -111,7 +116,7 @@ Fixed and improved:
 
 ## Quick start
 
-1. Download ADB-phon-38.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-39.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
