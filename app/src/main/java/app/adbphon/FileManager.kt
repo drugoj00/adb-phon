@@ -578,7 +578,7 @@ object Fm {
                 p.path = Startup.internalRoot(); load(p, remember = false)
                 p.parked = pk
                 connectNet(p, c, pk.path.takeIf { it.isNotBlank() && pk.view != "top" }, parked = pk, restore = foc?.takeIf { it.key == sv }, delayMs = 1500L + 2500L * p.id)
-            } else load(p, remember = false, pick = foc?.takeIf { it.key == p.src && it.path == p.path && it.name.isNotEmpty() }?.name, mark = false)   // 30.0: при запуске запомненная строка только показывается, отметка на неё не ставится (wad72: снятая отметка возвращалась после выхода)
+            } else load(p, remember = false, pick = foc?.takeIf { it.key == p.src && it.path == p.path && it.name.isNotEmpty() }?.name, mark = false)   // 30.0: при запуске запомненная строка только показывается, отметка на неё не ставится
             prefs().getString("root_sel_p${p.id}", null)?.let { p.rootSel = it }
         }
         refreshVols()
@@ -1210,7 +1210,7 @@ object Fm {
     }
     /** Виртуальный вид («Корзина» или две строки): настоящие файлы корня не видны, поэтому действия над ними запрещены. */
     fun virt(p: FmPane): Boolean = cloudRoot(p) && p.cloudView != "drive"
-    /** 27.11.2026 (wad72): «=»: во второй панели открывается то же самое, что в [p]: та же папка и те же раскрытые ветки дерева. */
+    /** 27.11.2026: «=»: во второй панели открывается то же самое, что в [p]: та же папка и те же раскрытые ветки дерева. */
     fun sameInOther(p: FmPane) {
         val o = panes[1 - p.id]
         o.selected = emptySet()
@@ -1377,7 +1377,7 @@ object Fm {
     }
 
     /**
-     * 01.12.2026 (4PDA wad72, пост 146275841): отметка снимается после выполненного действия. Снимается только с тех файлов и папок,
+     * 01.12.2026: отметка снимается после выполненного действия. Снимается только с тех файлов и папок,
      * над которыми действие выполнено: и в списке панели, и в дереве «Источников». Отмена в окне запроса отметки не трогает.
      */
     fun unmark(p: FmPane, names: Collection<String>) {
@@ -1696,11 +1696,36 @@ object Fm {
 
     private fun mimeOf(ext: String): String = FileMime.of(ext)
 
+    /**
+     * 40.0: фото и видео из общей папки отдаются галерее адресом из медиатеки (content://media/...), а не адресом одного файла:
+     * по такому адресу галерея знает папку и листает соседние снимки свайпом. null: файла нет в медиатеке (ещё не проиндексирован, чужой том).
+     */
+    private fun mediaUriOf(f: java.io.File, mime: String): android.net.Uri? {
+        val col = when {
+            mime.startsWith("image/") -> android.provider.MediaStore.Images.Media.getContentUri("external")
+            mime.startsWith("video/") -> android.provider.MediaStore.Video.Media.getContentUri("external")
+            else -> return null
+        }
+        // в медиатеке путь записан как /storage/emulated/0/..., а программа может держать /sdcard/... или /storage/self/primary/...: пробуем все записи
+        val paths = linkedSetOf(f.absolutePath, runCatching { f.canonicalPath }.getOrDefault(f.absolutePath))
+        for (pre in listOf("/sdcard/", "/storage/self/primary/", "/mnt/sdcard/")) paths.toList().forEach { p -> if (p.startsWith(pre)) paths.add("/storage/emulated/0/" + p.substring(pre.length)) }
+        for (p in paths) {
+            val u = runCatching {
+                sctx.contentResolver.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID), android.provider.MediaStore.MediaColumns.DATA + "=?", arrayOf(p), null)?.use { c ->
+                    if (c.moveToFirst()) android.content.ContentUris.withAppendedId(col, c.getLong(0)) else null
+                }
+            }.getOrNull()
+            if (u != null) return u
+        }
+        return null
+    }
+
     private fun viewLocal(f: java.io.File, ext: String, pkg: String? = null, mime: String? = null): Boolean {
         // 26.11.2026: файл на карте памяти, который программе напрямую не читается: отдаётся через выданный доступ к карте
-        val uri = if (!f.canRead() && SafAccess.needs(f.path) && SafAccess.covered(f.path)) SafAccess.documentUri(f.path)
-            else androidx.core.content.FileProvider.getUriForFile(sctx, sctx.packageName + ".files", f)
         val m = mime ?: if (ext == "apk") "application/vnd.android.package-archive" else FileMime.ofName(f.name, "*/*")
+        val uri = if (!f.canRead() && SafAccess.needs(f.path) && SafAccess.covered(f.path)) SafAccess.documentUri(f.path)
+            else (if (!f.path.startsWith(sctx.cacheDir.path)) mediaUriOf(f, m) else null)
+                ?: androidx.core.content.FileProvider.getUriForFile(sctx, sctx.packageName + ".files", f)
         val i = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, m)
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         pkg?.let { if (it.contains(Char(47))) i.setClassName(it.substringBefore(Char(47)), it.substringAfter(Char(47))) else i.setPackage(it) }
@@ -2541,7 +2566,7 @@ fun rememberFmActionsAll(): List<FmAction> {
         FmAction(Icons.Filled.ArrowUpward, R.string.fm_up) { Fm.up(p) },
         FmAction(Icons.Filled.DragHandle, R.string.fm_same) { Fm.sameInOther(p) },
         FmAction(Icons.Filled.Refresh, R.string.fm_refresh) { if (p.root) FmRootCfg.refreshAll(Fm.sctx) else Fm.load(p, remember = false) },
-        // 01.12.2026 (4PDA wad72, пост 146275841): одна кнопка; копировать или переместить выбирается в окне запроса
+        // 01.12.2026: одна кнопка; копировать или переместить выбирается в окне запроса
         FmAction(Icons.Filled.ContentCopy, R.string.fm_b_copy, sel) { if (rootSel) RootSelOps.transfer(p, false) else RootSelOps.fromList(p, false) },
         FmAction(Icons.Filled.DeleteOutline, R.string.fm_delete, sel, tint = deleteRed()) { if (rootSel) RootSelOps.deleteFiles() else Fm.askDelete(p, Fm.targets(p)) },
         FmAction(Icons.Filled.Edit, R.string.fm_b_rename, renameOk) { Fm.dlg = FmDlg.Rename(p, Fm.targets(p).first()) },
@@ -2558,7 +2583,7 @@ fun rememberFmActionsAll(): List<FmAction> {
         FmAction(Icons.Filled.Search, R.string.fm_search) { Fm.dlg = FmDlg.Search() },
         FmAction(Icons.Filled.Bookmarks, R.string.fm_bookmarks) { Fm.dlg = FmDlg.Bookmarks() },
         FmAction(Icons.Filled.History, R.string.fm_history) { Fm.dlg = FmDlg.History() },
-        FmAction(if (Fm.treeMode) Icons.Filled.ViewList else Icons.Filled.AccountTree, if (Fm.treeMode) R.string.fm_mode_list else R.string.fm_mode_tree) { val v = !Fm.treeMode; Fm.setTree(v); FmRootCfg.set(Fm.sctx, "tree", v) },   // кнопка «Список/Дерево» переключает и обычные папки, и корень «Устройства» (пост wad72 №14, 10.11.2026)
+        FmAction(if (Fm.treeMode) Icons.Filled.ViewList else Icons.Filled.AccountTree, if (Fm.treeMode) R.string.fm_mode_list else R.string.fm_mode_tree) { val v = !Fm.treeMode; Fm.setTree(v); FmRootCfg.set(Fm.sctx, "tree", v) },   // кнопка «Список/Дерево» переключает и обычные папки, и корень «Устройства» (пост №14, 10.11.2026)
         FmAction(Icons.Filled.Info, R.string.fm_props, true) { Fm.props(p, if (sel) Fm.targets(p) else listOf("")) },
         FmAction(Icons.Filled.Lock, R.string.perm_title, sel && (p.src == "local" || p.src == "adb")) { Fm.dlg = FmDlg.Perms(p, Fm.targets(p)) },
         FmAction(Icons.Filled.FolderZip, R.string.fm_make_archive, sel) { Fm.dlg = FmDlg.MakeArchive(p, Fm.targets(p)) },
@@ -2911,7 +2936,7 @@ private fun FmMoreDialog(d: FmDlg.More, close: () -> Unit) {
 private fun FmNarrow(actions: List<FmAction>, modifier: Modifier, tvSize: androidx.compose.ui.unit.Dp? = null, switchH: androidx.compose.ui.unit.Dp? = null, maxMain: Int = Int.MAX_VALUE, moreInGrid: Boolean = false) {
     // 13.0 (просьба владелицы и mikolkavod): видны первые N кнопок в порядке владельца (N не больше числа основных и того, что влезает по высоте), остальные в «Ещё» в том же порядке
     val ctx0n = androidx.compose.ui.platform.LocalContext.current
-    // 20.11.2026 (4PDA, wad72: «не лучше ли оставить боковую панель с прокруткой?»): настройка «Боковая панель: прокрутка / «Ещё»»; при прокрутке все кнопки в колонке, «Ещё» нет
+    // 20.11.2026: настройка «Боковая панель: прокрутка / «Ещё»»; при прокрутке все кнопки в колонке, «Ещё» нет
     val nShow = actions.size
     val main = actions   // 24.11.2026: «Сортировка» стоит внизу рядом с «Ещё» (заполняет пустую клетку)
     val rest = emptyList<FmAction>()
@@ -3922,7 +3947,7 @@ private fun FmDialogs() {
 @Composable
 private fun TextDlg(title: Int, init: String, hint: Int, close: () -> Unit, ok: (String) -> Unit) {
     var t by remember { mutableStateOf(init) }
-    // 27.11.2026 (wad72): горизонтально клавиатура закрывала окно, а окно не двигалось
+    // 27.11.2026: горизонтально клавиатура закрывала окно, а окно не двигалось
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     if (!Marq.tv && cfg.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE && cfg.screenHeightDp < 520) {
         TopInputDialog(stringResource(title), close, { close(); ok(t.trim()) }) {
