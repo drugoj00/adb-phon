@@ -16,11 +16,17 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 39.0.** [ADB-phon-39.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 40.0.** [ADB-phon-40.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `e0af8a3de0d86935620dd35af3b0332a798a1d47af44d74a6d321d8480cdae16`
+SHA-256: `8b571c906715034cf2f9dadd095554a97e672aa1078a21846326ff0f44cc3853`
 
-## What's new in 39.0
+## What's new in 40.0
+
+Fixed and improved:
+
+- Photos and videos opened from the app in an external gallery (Open in system, the assigned gallery, Photos) can now be swiped to the other pictures in the folder: before, the gallery was handed a single file and could not go beyond it.
+
+## What was new in 39.0
 
 Fixed and improved:
 
@@ -31,12 +37,6 @@ Fixed and improved:
 - The same version code with a different version name is no longer shown as "Already installed" but as an update
 - If the app needs a newer Android, the window now says "Needs Android API ..." instead of "Failed to process package"
 - The Apps tab can be sorted by name, install date and update date; with a date sort the date is shown in the app row
-
-## What was new in 38.0
-
-Fixed and improved:
-
-- In the root of the Files tab (Device storage, Recent files, Recycle bin and other top-level rows) the font size now matches the nested rows and the Apps and Connect tabs: it used to be larger.
 
 ## What was new in 27.0
 
@@ -116,7 +116,7 @@ Fixed and improved:
 
 ## Quick start
 
-1. Download ADB-phon-39.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-40.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
