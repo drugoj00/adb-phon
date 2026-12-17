@@ -632,6 +632,8 @@
     <string name="fm_connect">Підключити</string>
     <string name="fm_priv_opt">Використовувати root/ADB для обмежених тек</string>
     <string name="fm_tree_one">Тримати розгорнутою лише одну теку</string>
+    <string name="fm_tablet_two">Дві панелі поруч на планшеті в портреті</string>
+    <string name="fm_icon_size">Розмір значків папок і файлів</string>
     <string name="fm_connecting">Підключення…</string>
     <string name="fm_fix_wifi_text">Бездротове налагодження вимкнено.</string>
     <string name="fm_fix_wifi_btn">Увімкнути налагодження по Wi-Fi</string>
@@ -1889,4 +1891,6 @@
     <string name="fm_twin_done">У другій панелі відкрита та сама тека</string>
     <string name="sys_color">Колір системи</string>
     <string name="fc_system">Системний</string>
+    <string name="docs_phone">Пам’ять телефона</string>
+    <string name="docs_card">Карта пам’яті</string>
 </resources>
