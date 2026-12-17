@@ -633,6 +633,8 @@
     <string name="fm_connect">Connect</string>
     <string name="fm_priv_opt">Use root/ADB for restricted folders</string>
     <string name="fm_tree_one">Keep only one folder expanded</string>
+    <string name="fm_tablet_two">Two panels side by side on a tablet in portrait</string>
+    <string name="fm_icon_size">Folder and file icon size</string>
     <string name="fm_connecting">Connecting...</string>
     <string name="fm_fix_wifi_text">Wireless debugging is off.</string>
     <string name="fm_fix_wifi_btn">Turn on debugging over Wi-Fi</string>
@@ -1903,4 +1905,6 @@ Icon sources: Google Drive and Yandex Disk, Wikimedia Commons (Google Drive icon
     <string name="fm_twin_done">The other panel shows the same folder</string>
     <string name="sys_color">System accent color</string>
     <string name="fc_system">System</string>
+    <string name="docs_phone">Phone storage</string>
+    <string name="docs_card">Memory card</string>
 </resources>
