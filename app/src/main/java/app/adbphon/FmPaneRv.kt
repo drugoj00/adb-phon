@@ -84,7 +84,7 @@ private fun countKey(p: FmPane, f: FmItem, full: String): String? =
 private fun paneStaticIcon(e: RvEnv, p: FmPane, it: PaneRvItem, open: Boolean): StaticIcon? {
     val f = it.item ?: return null
     val full = fullOf(p, it)
-    val px = e.dp(32).toInt()
+    val px = e.dp(Fm.iconDp).toInt()
     if (f.isDir) {
         val key = folderKey(p, full)
         if (appFolderPkg(full.substringBeforeLast('/', ""), full.substringAfterLast('/')) != null) return null
@@ -259,7 +259,7 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             if (f.isDir && nonEmpty) { tri.mode = if (mm.open) 4 else 3; tri.color = e.arrow; tri.sizePx = e.dp(12); tri.dx = e.dp(TreeDim.paneArrowInk(mm.open) - (TreeDim.fmArrow - 12) / 2f); tri.isClickable = true; tri.setPadding(0, 0, 0, 0) }
             else { tri.mode = 5; tri.isClickable = false }
         } else tri.visibility = GONE
-        val px = e.dp(32).toInt()
+        val px = e.dp(Fm.iconDp).toInt()
         val si = if (mm.iconKey != null) (mm.si ?: paneStaticIcon(e, p, it, mm.open)) else null
         if (si != null) {
             iconImg.visibility = VISIBLE
@@ -380,9 +380,9 @@ private fun PaneIconCompose(p: FmPane, it: PaneRvItem) {
     val full = fullOf(p, it)
     if (f.isDir) {
         val key = folderKey(p, full)
-        FolderOrAppIcon(full, UiPrefs.folderColor(key) ?: UiPrefs.folderDefault, it.node != null && it.nodePath in p.expanded, 32.dp, Modifier, customKey = "f:" + key)
-    } else if (p.src == "smb" && p.smb is AppsFs) AppsRowIcon(f.name, 32.dp)
-    else FileTypeIcon(f.name, f.ext, if (p.src == "local") full else null, 32.dp,
+        FolderOrAppIcon(full, UiPrefs.folderColor(key) ?: UiPrefs.folderDefault, it.node != null && it.nodePath in p.expanded, Fm.iconDp.dp, Modifier, customKey = "f:" + key)
+    } else if (p.src == "smb" && p.smb is AppsFs) AppsRowIcon(f.name, Fm.iconDp.dp)
+    else FileTypeIcon(f.name, f.ext, if (p.src == "local") full else null, Fm.iconDp.dp,
         remote = if (p.src == "adb" && f.size > 0 && (f.ext == "apk" || f.ext == "apks" || f.ext == "xapk" || f.ext == "apkm"))
             RemoteApk(p.src + "||" + full + "|" + f.size + "|" + f.date, f.size, true, full) { dest -> Fm.fetchTo(p, full, dest) } else null)
 }
@@ -478,7 +478,7 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
     val cs = MaterialTheme.colorScheme
     val arrowCol = treeArrowColor().toArgb()
     val contentCol = androidx.compose.material3.LocalContentColor.current.toArgb()
-    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}|${CustomFont.rev}"
+    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}|${Fm.iconPct}|${CustomFont.rev}"
     val env = RvEnv(p, ctx, tv, density.density, density.fontScale, conf.screenWidthDp < 420, parent, density, sig, cs.primary.toArgb(), cs.onSurface.toArgb(), cs.onPrimary.toArgb(), cs.error.toArgb(), contentCol, arrowCol)
     var menuX by remember { mutableStateOf(0) }; var menuY by remember { mutableStateOf(0) }; var menuW by remember { mutableStateOf(0) }; var menuH by remember { mutableStateOf(0) }
     val adRef = remember { arrayOfNulls<PaneAdapter>(1) }

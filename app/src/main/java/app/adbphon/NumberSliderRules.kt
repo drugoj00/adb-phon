@@ -67,6 +67,9 @@ object NumberSliderRules {
     /** Геймпад: сила обратной вибрации 0..2 → 0..200%. */
     val RUMBLE_GAIN = Spec(0, 200, NumUnit.PCT, 100f)
 
+    /** «Файлы»: размер значков папок и файлов, 60..150% от обычных 32 dp. */
+    val FM_ICON = Spec(60, 150, NumUnit.PCT)
+
     /** Корзина: сколько дней хранить (своё значение), 0 = без лимита отдельным вариантом. */
     val TRASH_DAYS = Spec(1, 3650, NumUnit.DAYS)
     val TRASH_DAYS_PRESETS = listOf(7, 30, 90, 0)

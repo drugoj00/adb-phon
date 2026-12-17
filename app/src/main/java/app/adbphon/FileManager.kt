@@ -357,6 +357,13 @@ object Fm {
     /** Нажатие на папку в режиме «Дерево»: true раскрывает в списке, false входит в папку. */
     var dirTapExpand by mutableStateOf(true)
     /** 12.0: «Держать раскрытой только одну папку» (по умолчанию включено): раскрыл другую - прежняя сворачивается, а её список выгружается из памяти. */
+    /** 17.12.2026: на планшете в портрете две панели рядом, как в ландшафте (можно выключить в «Вид»). */
+    var tabletTwo by mutableStateOf(true)
+    fun chooseTabletTwo(v: Boolean) { tabletTwo = v; prefs().edit().putBoolean("tablet_two", v).apply() }
+    /** 17.12.2026: размер значков папок и файлов в панелях, % от 32 dp (по умолчанию 100). */
+    var iconPct by mutableStateOf(100)
+    val iconDp: Int get() = (32 * iconPct / 100f).toInt().coerceIn(16, 56)
+    fun chooseIconPct(v: Int) { iconPct = v.coerceIn(60, 150); prefs().edit().putInt("icon_pct", iconPct).apply() }
     var treeOne by mutableStateOf(true)
     var dense by mutableStateOf(true)        // «Плотно» по умолчанию, как список в «Софте»
     var showSize by mutableStateOf(true)     // размер файлов под названием (по умолчанию включено)
@@ -550,7 +557,7 @@ object Fm {
         active = prefs().getInt("active_pane", 0).coerceIn(0, 1)
         scope.launch { androidx.compose.runtime.snapshotFlow { active }.collect { a -> prefs().edit().putInt("active_pane", a).apply() } }
         dirTapExpand = prefs().getString("dir_tap", "expand") != "open"
-        treeOne = prefs().getBoolean("tree_one", true)
+        treeOne = prefs().getBoolean("tree_one", true); tabletTwo = prefs().getBoolean("tablet_two", true); iconPct = prefs().getInt("icon_pct", 100).coerceIn(60, 150)
         FmRootCfg.load(ctx)
         FmDel.init(ctx)
         CloudModule.cleanup(ctx)   // скачанный файл модуля не должен оставаться в кэше
@@ -2303,7 +2310,7 @@ fun FileManagerScreen(vm: MainViewModel, onConnectTab: () -> Unit = {}) {
             true
         } else false
     }) {
-        val land = isLandscapeBox(maxWidth, maxHeight)
+        val land = isLandscapeBox(maxWidth, maxHeight) || (Fm.tabletTwo && !Marq.tv && maxWidth >= 600.dp)
         val actions = rememberFmActions()
         if (land) {
             // 12.0 (владелица, 18.11.2026): «сделай так, как на приставке, полностью» - ландшафт телефона теперь один в один раскладка
@@ -2332,7 +2339,7 @@ fun FileManagerScreen(vm: MainViewModel, onConnectTab: () -> Unit = {}) {
                     // высота переключателя больше не часть той же формулы - она просто донимает остаток места под сеткой (с полом,
                     // чтобы не исчезла), а сама сетка всегда получает честный sz, даже если из-за crop/min он не совпал бы с «остатком».
                     val gridH = sz * rows + 4.dp * (rows - 1)
-                    val switchH = (maxHeight - 3.dp - gridH).coerceAtLeast(32.dp)
+                    val switchH = (maxHeight - 3.dp - gridH).coerceAtLeast(32.dp).coerceAtMost(maxOf(sz * 1.5f, 56.dp))   // 17.12.2026: на планшете остаток высоты делал кнопку переключения панели огромной
                     FmNarrow(actions, Modifier.width(sz * 2 + 4.dp).fillMaxHeight().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }, sz, switchH, maxMain, moreInGrid)   // 02.12.2026: колонка кнопок одной картинкой (кадр дешевле на слабой приставке)
                 }
                 FmPaneView(Fm.panes[1], Modifier.weight(1f).fillMaxHeight(), volsRow = false)
@@ -3691,9 +3698,9 @@ private fun FmRow(p: FmPane, f: FmItem, node: TNode? = null) {
             // значок того же размера, что в списке «Софт» (32 dp); долгое нажатие по папке: цвет папки
             if (f.isDir) {
                 val key = folderKey(p, full)
-                FolderOrAppIcon(full, UiPrefs.folderColor(key) ?: UiPrefs.folderDefault, isOpen, 32.dp,
+                FolderOrAppIcon(full, UiPrefs.folderColor(key) ?: UiPrefs.folderDefault, isOpen, Fm.iconDp.dp,
                     Modifier, customKey = "f:" + key)
-            } else if (p.src == "smb" && p.smb is AppsFs) AppsRowIcon(f.name, 32.dp) else FileTypeIcon(f.name, f.ext, if (p.src == "local") full else null, 32.dp,
+            } else if (p.src == "smb" && p.smb is AppsFs) AppsRowIcon(f.name, Fm.iconDp.dp) else FileTypeIcon(f.name, f.ext, if (p.src == "local") full else null, Fm.iconDp.dp,
                 remote = if (p.src != "local" && !f.isDir && f.size > 0 && (f.ext == "apk" || f.ext == "apks" || f.ext == "xapk" || f.ext == "apkm"))
                     RemoteApk(p.src + "|" + (p.net?.let { it.kind + "|" + it.host + "|" + it.user } ?: "") + "|" + full + "|" + f.size + "|" + f.date, f.size,
                         p.src == "adb" || (p.src == "smb" && p.net?.kind != "cloud" && p.smb !is ArchiveFs), if (p.src == "adb") full else null) { dest -> Fm.fetchTo(p, full, dest) } else null)
@@ -3873,6 +3880,11 @@ private fun FmDialogs() {
                     Row(Modifier.fillMaxWidth().clickable { Fm.choosePriv(!Fm.privOn) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         BigCheckbox(Fm.privOn, { Fm.choosePriv(it) }); Text(stringResource(R.string.fm_priv_opt), fontSize = 13.sp)
                     }
+                    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600 && !Marq.tv) Row(Modifier.fillMaxWidth().clickable { Fm.chooseTabletTwo(!Fm.tabletTwo) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BigCheckbox(Fm.tabletTwo, { Fm.chooseTabletTwo(it) }); Text(stringResource(R.string.fm_tablet_two), fontSize = 13.sp)
+                    }
+                    Text(stringResource(R.string.fm_icon_size), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                    NumberSlider(Fm.iconPct.toFloat(), { Fm.chooseIconPct(Math.round(it)) }, NumberSliderRules.FM_ICON, stringResource(R.string.fm_icon_size), steps = 8)
                     Row(Modifier.fillMaxWidth().clickable { Fm.chooseTreeOne(!Fm.treeOne) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         BigCheckbox(Fm.treeOne, { Fm.chooseTreeOne(it) }); Text(stringResource(R.string.fm_tree_one), fontSize = 13.sp)
                     }

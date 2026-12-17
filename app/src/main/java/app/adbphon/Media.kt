@@ -25,7 +25,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -207,7 +211,20 @@ fun PhotoViewer(onClose: () -> Unit, keyHook: ((Int) -> Unit) -> Unit) {
             var scale by remember(page) { mutableFloatStateOf(1f) }
             var off by remember(page) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             Box(Modifier.fillMaxSize().pointerInput(page) {
-                detectTransformGestures { _, pan, zoom, _ -> scale = (scale * zoom).coerceIn(1f, 6f); off = if (scale > 1f) off + pan else androidx.compose.ui.geometry.Offset.Zero }
+                // 17.12.2026: прежний detectTransformGestures забирал любое движение пальца, и свайп до
+                // соседнего фото не доходил до HorizontalPager. Теперь жест забирается только при двух пальцах или когда снимок уже увеличен.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val ev = awaitPointerEvent()
+                        val multi = ev.changes.count { it.pressed } > 1
+                        if (multi || scale > 1f) {
+                            val zoom = ev.calculateZoom(); val pan = ev.calculatePan()
+                            scale = (scale * zoom).coerceIn(1f, 6f); off = if (scale > 1f) off + pan else androidx.compose.ui.geometry.Offset.Zero
+                            ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (ev.changes.any { it.pressed })
+                }
             }.pointerInput(page) { detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; off = androidx.compose.ui.geometry.Offset.Zero } else scale = 2.5f }) }, contentAlignment = Alignment.Center) {
                 bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = off.x; translationY = off.y; rotationZ = if (page == pager.currentPage) rot else 0f }, contentScale = ContentScale.Fit) }
                     ?: androidx.compose.material3.CircularProgressIndicator(color = Color.White)
