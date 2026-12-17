@@ -16,28 +16,24 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 40.0.** [ADB-phon-40.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 41.0.** [ADB-phon-41.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `401db74e1452e6cf163fe6313e5e27d50593b43437b46a49e1e2785acf7e592c`
+SHA-256: `d630b2294b8a88f77fe6a1c3c0f87ed5f39e70a88799f81e644492263e24ee42`
 
-## What's new in 40.0
+## What's new in 41.0
+
+Fixed and improved:
+
+- Photos in the app's viewer can be swiped to the next picture: before, the zoom gesture took the swipe; zoom now works with two fingers or on an already enlarged picture.
+- On a tablet in portrait, files are shown in two panels side by side (switch "Two panels side by side on a tablet in portrait" in the View window); the panel switch button no longer stretches.
+- The View window has a new slider "Folder and file icon size" (60 to 150%).
+
+## What was new in 40.0
 
 Fixed and improved:
 
 - Photos and videos opened from the app in an external gallery (Open in system, the assigned gallery, Photos) can now be swiped to the other pictures in the folder: before, the gallery was handed a single file and could not go beyond it.
 - ADB-phon now appears in the system file and folder pickers ("Open", "Get file", folder choice) as separate "Phone storage" and "Memory card" sections: other apps can pick a file or the whole Downloads folder and the storage root, which the system window does not allow. Read only, "All files access" is needed.
-
-## What was new in 39.0
-
-Fixed and improved:
-
-- When the installed app has a different signature, the install windows offer "Replace and delete data": a copy is kept and restored if the install fails
-- If the system refuses ("Different signature" or "Version downgrade"), the intake window now has a "Remove and install" button: it works without an ADB link too, through the system uninstall
-- When an older version is being installed, "Remove and install" is shown right away, including when the version name is lower than the installed one
-- The "Already installed" window has a new "Reinstall" button
-- The same version code with a different version name is no longer shown as "Already installed" but as an update
-- If the app needs a newer Android, the window now says "Needs Android API ..." instead of "Failed to process package"
-- The Apps tab can be sorted by name, install date and update date; with a date sort the date is shown in the app row
 
 ## What was new in 27.0
 
@@ -117,7 +113,7 @@ Fixed and improved:
 
 ## Quick start
 
-1. Download ADB-phon-40.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-41.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
