@@ -18,13 +18,14 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 40.0.** [ADB-phon-40.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `8b571c906715034cf2f9dadd095554a97e672aa1078a21846326ff0f44cc3853`
+SHA-256: `bd33de43e3a0f1248a92ab89dc9d97602a95eab23a56c73058f938d3b8629196`
 
 ## What's new in 40.0
 
 Fixed and improved:
 
 - Photos and videos opened from the app in an external gallery (Open in system, the assigned gallery, Photos) can now be swiped to the other pictures in the folder: before, the gallery was handed a single file and could not go beyond it.
+- ADB-phon now appears in the system file and folder pickers ("Open", "Get file", folder choice) as separate "Phone storage" and "Memory card" sections: other apps can pick a file or the whole Downloads folder and the storage root, which the system window does not allow. Read only, "All files access" is needed.
 
 ## What was new in 39.0
 
