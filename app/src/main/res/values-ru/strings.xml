@@ -632,6 +632,8 @@
     <string name="fm_connect">Подключить</string>
     <string name="fm_priv_opt">Использовать root/ADB для ограниченных папок</string>
     <string name="fm_tree_one">Держать раскрытой только одну папку</string>
+    <string name="fm_tablet_two">Две панели рядом на планшете в портрете</string>
+    <string name="fm_icon_size">Размер значков папок и файлов</string>
     <string name="fm_connecting">Подключение…</string>
     <string name="fm_fix_wifi_text">Беспроводная отладка выключена.</string>
     <string name="fm_fix_wifi_btn">Включить отладку по Wi-Fi</string>
@@ -1889,4 +1891,6 @@
     <string name="fm_twin_done">Во второй панели открыта та же папка</string>
     <string name="sys_color">Цвет системы</string>
     <string name="fc_system">Системный</string>
+    <string name="docs_phone">Память телефона</string>
+    <string name="docs_card">Карта памяти</string>
 </resources>
