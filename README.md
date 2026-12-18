@@ -16,24 +16,26 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 41.0.** [ADB-phon-41.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 42.0.** [ADB-phon-42.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `d630b2294b8a88f77fe6a1c3c0f87ed5f39e70a88799f81e644492263e24ee42`
+SHA-256: `254252275f1ae613bd1f1c22a84f955816c608d39799f5cce356f6b4012e45f4`
 
-## What's new in 41.0
+## What's new in 42.0
+
+Fixed and improved:
+
+- Commands, numbers and errors are highlighted in the console (switch "Highlighting").
+- The console window opens full screen, and the "A-" and "A+" buttons next to it change the font size.
+- "Wrap" switch: with wrapping off, long lines scroll sideways with a finger or a mouse.
+- The app no longer closes on start on Android 8.0 and 8.1.
+
+## What was new in 41.0
 
 Fixed and improved:
 
 - Photos in the app's viewer can be swiped to the next picture: before, the zoom gesture took the swipe; zoom now works with two fingers or on an already enlarged picture.
 - On a tablet in portrait, files are shown in two panels side by side (switch "Two panels side by side on a tablet in portrait" in the View window); the panel switch button no longer stretches.
 - The View window has a new slider "Folder and file icon size" (60 to 150%).
-
-## What was new in 40.0
-
-Fixed and improved:
-
-- Photos and videos opened from the app in an external gallery (Open in system, the assigned gallery, Photos) can now be swiped to the other pictures in the folder: before, the gallery was handed a single file and could not go beyond it.
-- ADB-phon now appears in the system file and folder pickers ("Open", "Get file", folder choice) as separate "Phone storage" and "Memory card" sections: other apps can pick a file or the whole Downloads folder and the storage root, which the system window does not allow. Read only, "All files access" is needed.
 
 ## What was new in 27.0
 
@@ -113,7 +115,7 @@ Fixed and improved:
 
 ## Quick start
 
-1. Download ADB-phon-41.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-42.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
