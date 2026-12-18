@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -289,7 +290,7 @@ fun Modifier.upToTop(scrolled: () -> Boolean, toTop: suspend () -> Unit): Modifi
  * Нажатие без сведений о кнопке (аэромыши, виртуальные мыши) считается левой кнопкой. Скорость броска считается и при медленной отрисовке.
  * Ставится вместе с полосой прокрутки, то есть на каждый прокручиваемый контейнер.
  */
-fun Modifier.mouseDragScroll(state: androidx.compose.foundation.gestures.ScrollableState): Modifier = composed {
+fun Modifier.mouseDragScroll(state: androidx.compose.foundation.gestures.ScrollableState, horizontal: Boolean = false, holdSelects: Boolean = false): Modifier = composed {
     val fling = androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior()
     val flingNow by rememberUpdatedState(fling)
     val scope = rememberCoroutineScope()
@@ -312,7 +313,10 @@ fun Modifier.mouseDragScroll(state: androidx.compose.foundation.gestures.Scrolla
                 if (c.isConsumed) break          // жест взял внешний обработчик (ползунок полосы)
                 if (!dragging) {
                     val dx = c.position.x - down.position.x; val dy = c.position.y - down.position.y
-                    if (kotlin.math.abs(dy) > slop && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.2f) { dragging = true; last = c.position.y }
+                    val main = if (horizontal) dx else dy; val cross = if (horizontal) dy else dx
+                    // 42.0: в окне консоли удержание и потом протяжка выделяет текст, а не листает
+                    if (holdSelects && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+                    if (kotlin.math.abs(main) > slop && kotlin.math.abs(main) > kotlin.math.abs(cross) * 1.2f) { dragging = true; last = if (horizontal) c.position.x else c.position.y }
                     else {
                         // вложенный элемент взял жест (долгое нажатие, ползунок, поле ввода): не листать
                         val fin = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
@@ -321,20 +325,41 @@ fun Modifier.mouseDragScroll(state: androidx.compose.foundation.gestures.Scrolla
                     }
                 }
                 c.consume()
-                val dy = c.position.y - last
-                last = c.position.y
+                val at = if (horizontal) c.position.x else c.position.y
+                val step = at - last
+                last = at
                 tracker.addPointerInputChange(c)
-                ts.add(c.uptimeMillis); ys.add(c.position.y)
-                state.dispatchRawDelta(-dy)
+                ts.add(c.uptimeMillis); ys.add(at)
+                state.dispatchRawDelta(-step)
             }
             if (dragging && upAt >= 0) {
-                var v = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                var v = runCatching { tracker.calculateVelocity().let { if (horizontal) it.x else it.y } }.getOrDefault(0f)
                 if (kotlin.math.abs(v) < 200f) v = MouseFling.velocity(ts, ys, upAt)
                 if (kotlin.math.abs(v) > 200f) scope.launch { runCatching { state.scroll { with(flingNow) { performFling(-v) } } } }
             }
         }
     }
 }
+
+/**
+ * 42.0: прокрутка вбок для мыши: протяжка и колесо. Ставится ПЕРЕД horizontalScroll. [plainWheel]: обычное колесо крутит ряд вбок (ряды кнопок);
+ * без него вбок крутит только Shift с колесом (окно консоли: само колесо листает вывод вверх и вниз).
+ */
+fun Modifier.mouseScrollX(state: ScrollState, plainWheel: Boolean = true, holdSelects: Boolean = false): Modifier = this
+    .mouseDragScroll(state, horizontal = true, holdSelects = holdSelects)
+    .pointerInput(state, plainWheel) {
+        val step = 64.dp.toPx()
+        awaitPointerEventScope {
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)   // раньше стандартной прокрутки: она колесо вверх-вниз забирает себе
+                if (ev.type != PointerEventType.Scroll || !(plainWheel || ev.keyboardModifiers.isShiftPressed)) continue
+                val c = ev.changes.firstOrNull() ?: continue
+                if (c.isConsumed || c.scrollDelta.y == 0f || c.scrollDelta.x != 0f) continue
+                val used = state.dispatchRawDelta(c.scrollDelta.y * step)
+                if (used != 0f) c.consume()
+            }
+        }
+    }
 
 /** То же для вкладок с запоминаемой прокруткой (rememberSavedScroll). */
 fun Modifier.tabScroll(state: ScrollState): Modifier = composed {

@@ -6,6 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,7 +113,12 @@ fun ConsolePage() {
     var input by remember { mutableStateOf("") }
     var hist by remember { mutableStateOf((prefs.getString("console_hist", "") ?: "").split('\u0001').filter { it.isNotBlank() }) }
     var histPos by remember { mutableStateOf(-1) }
-    val fontSp = Term.fontSp(ctx)
+    // 42.0: размер шрифта меняется прямо у окна, подсветка, перенос строк и окно на весь экран
+    var fontSp by remember { mutableStateOf(Term.fontSp(ctx)) }
+    var wrap by remember { mutableStateOf(prefs.getBoolean("term_wrap", true)) }
+    var paint by remember { mutableStateOf(prefs.getBoolean("term_hl", true)) }
+    var full by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val hscroll = rememberScrollState()
     var saveName by remember { mutableStateOf("") }
     var savedNote by remember { mutableStateOf("") }
     var mine by remember { mutableStateOf(MyCmds.load(ctx)) }
@@ -170,6 +178,110 @@ fun ConsolePage() {
             dismissButton = { TextButton({ pendingRun = false }) { Text(stringResource(R.string.tc_runml_cancel)) } },
         )
     }
+    // в режиме без переноса окно само едет вбок за курсором, а после вывода возвращается к началу строк
+    LaunchedEffect(input, text, wrap) {
+        if (wrap) return@LaunchedEffect
+        kotlinx.coroutines.delay(60)
+        val l = layout
+        if (input.isEmpty() || l == null) hscroll.scrollTo(0)
+        else {
+            val x = l.getCursorRect((text.length + input.length).coerceAtMost(l.layoutInput.text.length)).left.toInt()
+            val view = hscroll.viewportSize
+            if (view > 0) hscroll.scrollTo((x - view + 80).coerceIn(0, hscroll.maxValue))
+        }
+    }
+    fun setSize(v: Int) {
+        fontSp = v.coerceIn(NumberSliderRules.TERM_FONT.min, NumberSliderRules.TERM_FONT.max)
+        Term.setFontSp(ctx, fontSp)
+    }
+    @Composable
+    fun ViewButtons() {
+            OutlinedButton(onClick = { full = !full }) { Text(stringResource(if (full) R.string.tc_full_close else R.string.tc_full)) }
+            OutlinedButton(enabled = fontSp > NumberSliderRules.TERM_FONT.min, onClick = { setSize(fontSp - 1) }) { Text("A-") }
+            OutlinedButton(enabled = fontSp < NumberSliderRules.TERM_FONT.max, onClick = { setSize(fontSp + 1) }) { Text("A+") }
+            androidx.compose.material3.FilterChip(selected = paint, onClick = { paint = !paint; prefs.edit().putBoolean("term_hl", paint).apply() }, label = { Text(stringResource(R.string.tc_paint)) })
+            androidx.compose.material3.FilterChip(selected = wrap, onClick = { wrap = !wrap; prefs.edit().putBoolean("term_wrap", wrap).apply() }, label = { Text(stringResource(R.string.tc_wrap)) })
+    }
+    // на весь экран кнопки идут одной строкой с прокруткой вбок, чтобы не отнимать высоту у вывода
+    @Composable
+    fun ViewRow() {
+        if (full) { val st = rememberScrollState(); Row(Modifier.fillMaxWidth().mouseScrollX(st).horizontalScroll(st), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { ViewButtons() } }
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ViewButtons() }
+    }
+    @Composable
+    fun TermWindow(modifier: Modifier) {
+        // окно вывода: фон и текст по настройкам, контур цвета темы; выделение своё: фон выделения = цвет текста, текст в нём = цвет фона
+        val shape = RoundedCornerShape(6.dp)
+        Box(modifier) {
+            Box(Modifier.fillMaxSize().background(bgC, shape)
+                .border(2.dp, MaterialTheme.colorScheme.onSurface, shape).clip(shape)
+                .pointerInput(Unit) { detectTapGestures(onTap = { selA = -1; selB = -1; runCatching { typeFocus.requestFocus() }; kbc?.show() }) }
+                .verticalScrollbar(scroll).verticalScroll(scroll)
+                // без переноса окно тянется вбок в любом месте, а не только по самим строкам
+                .then(if (wrap) Modifier else Modifier.mouseScrollX(hscroll, plainWheel = false, holdSelects = true).horizontalScroll(hscroll)).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 40.dp)) {   // справа место под значок «Вставить»
+                val light = bgC.luminance() > 0.6f
+                val curColor = if (light) Color(0xFF0F766E) else Color(0xFF5EEAD4)   // бирюзовый акцент интерфейса, виден на светлом и тёмном фоне
+                val curShown = idle && (solid || blinkOn)
+                val marks = remember(text, paint) { if (paint) TermPaint.spans(text) else emptyList() }
+                val styled = remember(marks, text, selA, selB, fgC, bgC, input, idle, curShown) {
+                    buildAnnotatedString {
+                        append(text)
+                        append(input)
+                        for (m in marks) addStyle(
+                            when (m.kind) {
+                                TermPaint.Kind.PROMPT, TermPaint.Kind.NOTE, TermPaint.Kind.NULL -> SpanStyle(color = fgC.copy(alpha = .6f))
+                                TermPaint.Kind.CMD -> SpanStyle(color = if (light) Color(0xFF0369A1) else Color(0xFF38D9FF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                TermPaint.Kind.NUMBER -> SpanStyle(color = if (light) Color(0xFF9A3412) else Color(0xFFFFD166))
+                                TermPaint.Kind.ERROR -> SpanStyle(color = if (light) Color(0xFFB91C1C) else Color(0xFFFF8A80))
+                            }, m.start, m.end,
+                        )
+                        // набираемая команда выделена так же, как отправленная
+                        if (paint && input.isNotEmpty()) addStyle(SpanStyle(color = if (light) Color(0xFF0369A1) else Color(0xFF38D9FF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), text.length, text.length + input.length)
+                        if (idle) { val st = length; append("█"); addStyle(SpanStyle(color = if (curShown) curColor else Color.Transparent), st, length) }
+                        if (selA >= 0 && selB > selA) addStyle(SpanStyle(color = bgC, background = fgC), selA.coerceAtMost(text.length), selB.coerceAtMost(text.length))
+                    }
+                }
+                Text(styled, color = fgC, fontFamily = FontFamily.Monospace, fontSize = fontSp.sp, lineHeight = (fontSp + 4).sp, softWrap = wrap,
+                    onTextLayout = { layout = it },
+                    modifier = Modifier
+                        .pointerInput(Unit) {
+                            var aS = 0; var aE = 0
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { pos -> layout?.let { l -> val o = l.getOffsetForPosition(pos); val w = l.getWordBoundary(o); aS = w.start; aE = w.end; selA = aS; selB = aE } },
+                                onDrag = { change, _ -> change.consume(); layout?.let { l -> val o = l.getOffsetForPosition(change.position); selA = minOf(aS, o); selB = maxOf(aE, o) } },
+                                onDragEnd = {}, onDragCancel = {}
+                            )
+                        })
+            }
+            BasicTextField(value = tfv, onValueChange = { tfv = it; input = it.text; histPos = -1 }, singleLine = true,
+                modifier = Modifier.size(1.dp).graphicsLayer { alpha = 0f }.focusRequester(typeFocus).onFocusChanged { typing = it.isFocused }
+                    .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { send(); true } else false },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, autoCorrect = false), keyboardActions = KeyboardActions(onSend = { send() }))
+            // значок «Вставить» в углу окна (справа от текста: строки кончаются раньше значка)
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ContentPaste, stringResource(R.string.tc_paste), tint = bgC,
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(fgC.copy(alpha = .8f), RoundedCornerShape(6.dp)).clickable { clip.getText()?.text?.let { addTxt(it) }; runCatching { typeFocus.requestFocus() }; kbc?.show() }.padding(4.dp))
+        }
+    }
+    if (full) LDialog({ full = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ViewRow()
+                TermWindow(Modifier.fillMaxWidth().weight(1f))
+                val keys = rememberScrollState()
+                Row(Modifier.fillMaxWidth().mouseScrollX(keys).horizontalScroll(keys), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (selA >= 0 && selB > selA) Button(onClick = { clip.setText(AnnotatedString(text.substring(selA.coerceAtMost(text.length), selB.coerceAtMost(text.length)))); selA = -1; selB = -1 }) { Text(stringResource(R.string.tc_copy_sel)) }
+                    OutlinedButton(enabled = running, onClick = { Term.interrupt(ctx) }) { Text("Ctrl+C") }
+                    OutlinedButton(enabled = running, onClick = { Term.sendKey(9) }) { Text("Tab") }
+                    OutlinedButton(onClick = { histMove(1) }) { Text("↑") }
+                    OutlinedButton(onClick = { histMove(-1) }) { Text("↓") }
+                    for (k in listOf("/", "|", "~", "-", ">", "<", "&", "$", "\"", "'", "*", ";", "\\", "#")) OutlinedButton(onClick = { addTxt(k) }) { Text(k) }
+                    OutlinedButton(onClick = { val o = Term.lastOutput(); if (o.isNotEmpty()) clip.setText(AnnotatedString(o)) }) { Text(stringResource(R.string.tc_copy_last)) }
+                    OutlinedButton(onClick = { Term.clear() }) { Text(stringResource(R.string.tc_clear)) }
+                    if (!running) Button(onClick = { Term.reconnect(ctx) }) { Text(stringResource(R.string.cld_tc_reconnect)) }
+                }
+            }
+        }
+    }
     TabColumn("tab.console", Modifier.fillMaxSize(), 12.dp, Arrangement.spacedBy(8.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -180,43 +292,8 @@ fun ConsolePage() {
                     mode == "helper" -> R.string.tc_via_helper
                     else -> R.string.tc_via_adb
                 }) + "\n\n" + stringResource(R.string.tc_select_hint) + "\n\n" + stringResource(R.string.tc_type_hint), titleStyle = MaterialTheme.typography.titleSmall, hintStyle = MaterialTheme.typography.labelMedium)
-                // окно вывода: фон и текст по настройкам, контур цвета темы; выделение своё: фон выделения = цвет текста, текст в нём = цвет фона
-                val shape = RoundedCornerShape(6.dp)
-                Box(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth().height(if (wide) 420.dp else 300.dp).background(bgC, shape)
-                    .border(2.dp, MaterialTheme.colorScheme.onSurface, shape).clip(shape)
-                    .pointerInput(Unit) { detectTapGestures(onTap = { selA = -1; selB = -1; runCatching { typeFocus.requestFocus() }; kbc?.show() }) }
-                    .verticalScrollbar(scroll).verticalScroll(scroll).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 40.dp)) {   // справа место под значок «Вставить»
-                    val curColor = if (bgC.luminance() > 0.6f) Color(0xFF0F766E) else Color(0xFF5EEAD4)   // бирюзовый акцент интерфейса, виден на светлом и тёмном фоне
-                    val curShown = idle && (solid || blinkOn)
-                    val styled = remember(text, selA, selB, fgC, bgC, input, idle, curShown) {
-                        buildAnnotatedString {
-                            append(text)
-                            append(input)
-                            if (idle) { val st = length; append("█"); addStyle(SpanStyle(color = if (curShown) curColor else Color.Transparent), st, length) }
-                            if (selA >= 0 && selB > selA) addStyle(SpanStyle(color = bgC, background = fgC), selA.coerceAtMost(text.length), selB.coerceAtMost(text.length))
-                        }
-                    }
-                    Text(styled, color = fgC, fontFamily = FontFamily.Monospace, fontSize = fontSp.sp, lineHeight = (fontSp + 4).sp,
-                        onTextLayout = { layout = it },
-                        modifier = Modifier
-                            .pointerInput(Unit) {
-                                var aS = 0; var aE = 0
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { pos -> layout?.let { l -> val o = l.getOffsetForPosition(pos); val w = l.getWordBoundary(o); aS = w.start; aE = w.end; selA = aS; selB = aE } },
-                                    onDrag = { change, _ -> change.consume(); layout?.let { l -> val o = l.getOffsetForPosition(change.position); selA = minOf(aS, o); selB = maxOf(aE, o) } },
-                                    onDragEnd = {}, onDragCancel = {}
-                                )
-                            })
-                }
-                    BasicTextField(value = tfv, onValueChange = { tfv = it; input = it.text; histPos = -1 }, singleLine = true,
-                        modifier = Modifier.size(1.dp).graphicsLayer { alpha = 0f }.focusRequester(typeFocus).onFocusChanged { typing = it.isFocused }
-                            .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { send(); true } else false },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send, autoCorrect = false), keyboardActions = KeyboardActions(onSend = { send() }))
-                    // значок «Вставить» в углу окна (справа от текста: строки кончаются раньше значка)
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ContentPaste, stringResource(R.string.tc_paste), tint = bgC,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(fgC.copy(alpha = .8f), RoundedCornerShape(6.dp)).clickable { clip.getText()?.text?.let { addTxt(it) }; runCatching { typeFocus.requestFocus() }; kbc?.show() }.padding(4.dp))
-                }
+                if (!full) ViewRow()
+                if (!full) TermWindow(Modifier.fillMaxWidth().height(if (wide) 420.dp else 300.dp))
                 if (selA >= 0 && selB > selA) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(onClick = { val part = text.substring(selA.coerceAtMost(text.length), selB.coerceAtMost(text.length)); clip.setText(AnnotatedString(part)); copiedNote = ctx.getString(R.string.tc_copied_pv, part.take(40)); selA = -1; selB = -1 }) { Text(stringResource(R.string.tc_copy_sel)) }
                     OutlinedButton(onClick = { selA = -1; selB = -1 }) { Text(stringResource(R.string.tc_unsel)) }

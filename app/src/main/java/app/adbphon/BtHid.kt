@@ -135,7 +135,8 @@ object BtHid {
     private var reconnectTo: BluetoothDevice? = null
     private var lastHost: BluetoothDevice? = null
 
-    private val callback = object : BluetoothHidDevice.Callback() {
+    // 42.0: только по требованию. BluetoothHidDevice появился в Android 9; поле с готовым объектом роняло программу при запуске на Android 8
+    private val callback by lazy { object : BluetoothHidDevice.Callback() {
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, isRegistered: Boolean) {
             registered = isRegistered
             // после смены режима снова подключаемся к тому же хосту
@@ -180,7 +181,7 @@ object BtHid {
                 PadRumble.stop(appCtx)
             }
         }
-    }
+    } }
 
     /**
      * Раздел «Мышь ПК» или «Геймпад»: регистрирует соответствующий дескриптор. При смене раздела отменяет регистрацию, регистрирует
