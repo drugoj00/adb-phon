@@ -1718,6 +1718,10 @@
     <string name="tc_copy">Копировать всё</string>
     <string name="tc_paste">Вставить</string>
     <string name="tc_restart">Перезапустить сеанс</string>
+    <string name="tc_paint">Подсветка</string>
+    <string name="tc_wrap">Перенос</string>
+    <string name="tc_full">На весь экран</string>
+    <string name="tc_full_close">Свернуть</string>
     <string name="tc_select_hint">Нажми и держи слово, чтобы выделить.</string>
     <string name="tc_copy_sel">Копировать выделенное</string>
     <string name="tc_unsel">Снять выделение</string>
