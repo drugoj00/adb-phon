@@ -1732,6 +1732,10 @@ Icon sources: Google Drive and Yandex Disk, Wikimedia Commons (Google Drive icon
     <string name="tc_copy">Copy all</string>
     <string name="tc_paste">Paste</string>
     <string name="tc_restart">Restart session</string>
+    <string name="tc_paint">Highlighting</string>
+    <string name="tc_wrap">Wrap</string>
+    <string name="tc_full">Full screen</string>
+    <string name="tc_full_close">Close</string>
     <string name="tc_select_hint">Press and hold a word to select.</string>
     <string name="tc_copy_sel">Copy selection</string>
     <string name="tc_unsel">Clear selection</string>
