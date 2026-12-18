@@ -18,7 +18,7 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 **Version 42.0.** [ADB-phon-42.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `254252275f1ae613bd1f1c22a84f955816c608d39799f5cce356f6b4012e45f4`
+SHA-256: `9c4f060f5df18854b0b996851f8c710ff425415b28f9dc6bb976ff7eaeb7562c`
 
 ## What's new in 42.0
 
@@ -28,6 +28,7 @@ Fixed and improved:
 - The console window opens full screen, and the "A-" and "A+" buttons next to it change the font size.
 - "Wrap" switch: with wrapping off, long lines scroll sideways with a finger or a mouse.
 - The app no longer closes on start on Android 8.0 and 8.1.
+- In landscape and on TV the "Mouse", "Gamepad" and "PC screen" buttons on the "More" tab are now icons, so all buttons fit in one row.
 
 ## What was new in 41.0
 
