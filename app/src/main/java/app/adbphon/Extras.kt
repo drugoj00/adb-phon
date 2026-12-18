@@ -44,6 +44,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.DesktopWindows
+import androidx.compose.material.icons.filled.Mouse
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -94,6 +97,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -874,14 +879,17 @@ fun MoreScreen(vm: MainViewModel) {
         // верхние кнопки в два ряда, каждый ряд на всю ширину экрана
         val subs = listOf(R.string.sub_console, R.string.sub_device, R.string.sub_ssh, R.string.sub_bt, R.string.sub_pad, R.string.sub_screen)
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // в ландшафте четыре кнопки в один ряд: освобождается высота под содержимое вкладки
-            subs.withIndex().toList().chunked(if (land) 5 else 3).forEach { row ->
+            // 43.0: в ландшафте и на магнитоле все кнопки в один ряд; «Мышь ПК», «Геймпад» и «Экран ПК» там узкие, со значками вместо текста
+            val subIcons = mapOf(3 to Icons.Filled.Mouse, 4 to Icons.Filled.SportsEsports, 5 to Icons.Filled.DesktopWindows)
+            subs.withIndex().toList().chunked(if (land) subs.size else 3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (i, s) ->
                         val on = sub == i
                         var icMenu by remember { mutableStateOf(false) }   // 10.0: «Изменить значок…» по долгому нажатию (MiscUi.kt)
+                        val title = stringResource(s)
+                        val glyph = if (land) subIcons[i] else null
                         Box(
-                            Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp))
+                            (if (glyph != null) Modifier.width(52.dp) else Modifier.weight(1f)).height(40.dp).clip(RoundedCornerShape(10.dp))
                                 .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
                                 .miscLongPress { icMenu = true }
@@ -889,11 +897,17 @@ fun MoreScreen(vm: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             val fg = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (glyph != null) {
+                                // свой значок («Изменить значок…») заменяет стандартный
+                                val own = CustomIcons.spec(MiscIconKeys.more(i))
+                                Box(Modifier.semantics { contentDescription = title }) {
+                                    if (own != null) CustomIconGlyph(own, 22.dp, fg) else Icon(glyph, null, Modifier.size(22.dp), tint = fg)
+                                }
+                            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 MiscIconGlyph(MiscIconKeys.more(i), 18.dp, fg)
-                                Text(stringResource(s), fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.Center, color = fg)
+                                Text(title, fontSize = 13.sp, maxLines = 1, textAlign = TextAlign.Center, color = fg)
                             }
-                            MiscIconMenu(icMenu, { icMenu = false }, stringResource(s), MiscIconKeys.more(i))
+                            MiscIconMenu(icMenu, { icMenu = false }, title, MiscIconKeys.more(i))
                         }
                     }
                 }
