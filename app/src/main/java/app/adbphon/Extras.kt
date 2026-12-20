@@ -879,7 +879,7 @@ fun MoreScreen(vm: MainViewModel) {
         // верхние кнопки в два ряда, каждый ряд на всю ширину экрана
         val subs = listOf(R.string.sub_console, R.string.sub_device, R.string.sub_ssh, R.string.sub_bt, R.string.sub_pad, R.string.sub_screen)
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // 43.0: в ландшафте и на магнитоле все кнопки в один ряд; «Мышь ПК», «Геймпад» и «Экран ПК» там узкие, со значками вместо текста
+            // 43.0: «Мышь ПК», «Геймпад» и «Экран ПК» со значками вместо текста; ландшафт: все в один ряд, портрет: второй ряд из трёх значков на всю ширину
             val subIcons = mapOf(3 to Icons.Filled.Mouse, 4 to Icons.Filled.SportsEsports, 5 to Icons.Filled.DesktopWindows)
             subs.withIndex().toList().chunked(if (land) subs.size else 3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -887,9 +887,9 @@ fun MoreScreen(vm: MainViewModel) {
                         val on = sub == i
                         var icMenu by remember { mutableStateOf(false) }   // 10.0: «Изменить значок…» по долгому нажатию (MiscUi.kt)
                         val title = stringResource(s)
-                        val glyph = if (land) subIcons[i] else null
+                        val glyph = subIcons[i]
                         Box(
-                            (if (glyph != null) Modifier.width(52.dp) else Modifier.weight(1f)).height(40.dp).clip(RoundedCornerShape(10.dp))
+                            (if (glyph != null && land) Modifier.width(52.dp) else Modifier.weight(1f)).height(40.dp).clip(RoundedCornerShape(10.dp))
                                 .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
                                 .miscLongPress { icMenu = true }

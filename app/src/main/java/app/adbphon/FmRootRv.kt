@@ -701,8 +701,8 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         // текст
         val big = if (tv) 1.15f else 1f
         title.text = model.title
-        if (rr.err) { title.maxLines = 9; title.applyStyle(e, 13f * big, 24f, 400, e.error) }
-        else { title.maxLines = 3; title.applyStyle(e, 14f * big, 24f, 700, e.content) }
+        if (rr.err) { title.isSelected = false; title.ellipsize = TextUtils.TruncateAt.END; title.maxLines = 9; title.applyStyle(e, 13f * big, 24f, 400, e.error) }
+        else { title.maxLines = 3; title.applyStyle(e, 14f * big, 24f, 700, e.content); if (rr.header != 1) title.applyNameMode() else title.isSelected = false }
         val narrowRow = !tv && e.narrowW
         if (model.sub.isNotEmpty()) {
             sub.visibility = VISIBLE; sub.text = model.sub

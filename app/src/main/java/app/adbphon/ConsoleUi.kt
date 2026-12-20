@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -194,19 +196,33 @@ fun ConsolePage() {
         fontSp = v.coerceIn(NumberSliderRules.TERM_FONT.min, NumberSliderRules.TERM_FONT.max)
         Term.setFontSp(ctx, fontSp)
     }
+    // 43.0 (владелец 20.12.2026): кнопки вида окна: в портрете три ряда без пустот («На весь экран» / «A-» «A+» / «Подсветка» «Перенос»), в ландшафте один ряд
     @Composable
-    fun ViewButtons() {
-            OutlinedButton(onClick = { full = !full }) { Text(stringResource(if (full) R.string.tc_full_close else R.string.tc_full)) }
-            OutlinedButton(enabled = fontSp > NumberSliderRules.TERM_FONT.min, onClick = { setSize(fontSp - 1) }) { Text("A-") }
-            OutlinedButton(enabled = fontSp < NumberSliderRules.TERM_FONT.max, onClick = { setSize(fontSp + 1) }) { Text("A+") }
-            androidx.compose.material3.FilterChip(selected = paint, onClick = { paint = !paint; prefs.edit().putBoolean("term_hl", paint).apply() }, label = { Text(stringResource(R.string.tc_paint)) })
-            androidx.compose.material3.FilterChip(selected = wrap, onClick = { wrap = !wrap; prefs.edit().putBoolean("term_wrap", wrap).apply() }, label = { Text(stringResource(R.string.tc_wrap)) })
+    fun ViewBtn(kind: Int, m: Modifier) {
+        val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = if (kind == 0) 2.dp else 4.dp)
+        when (kind) {
+            0 -> OutlinedButton(onClick = { full = !full }, modifier = m, contentPadding = pad) { Text(stringResource(if (full) R.string.tc_full_close else R.string.tc_full), maxLines = 1) }
+            1 -> OutlinedButton(enabled = fontSp > NumberSliderRules.TERM_FONT.min, onClick = { setSize(fontSp - 1) }, modifier = m, contentPadding = pad) { Text("A-") }
+            2 -> OutlinedButton(enabled = fontSp < NumberSliderRules.TERM_FONT.max, onClick = { setSize(fontSp + 1) }, modifier = m, contentPadding = pad) { Text("A+") }
+            3 -> androidx.compose.material3.FilterChip(selected = paint, onClick = { paint = !paint; prefs.edit().putBoolean("term_hl", paint).apply() }, label = { Text(stringResource(R.string.tc_paint), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1) }, modifier = m)
+            else -> androidx.compose.material3.FilterChip(selected = wrap, onClick = { wrap = !wrap; prefs.edit().putBoolean("term_wrap", wrap).apply() }, label = { Text(stringResource(R.string.tc_wrap), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1) }, modifier = m)
+        }
     }
+    @Composable
+    fun ViewButtons() { for (k in 0..4) ViewBtn(k, Modifier.height(34.dp)) }
     // на весь экран кнопки идут одной строкой с прокруткой вбок, чтобы не отнимать высоту у вывода
     @Composable
     fun ViewRow() {
         if (full) { val st = rememberScrollState(); Row(Modifier.fillMaxWidth().mouseScrollX(st).horizontalScroll(st), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { ViewButtons() } }
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ViewButtons() }
+        else if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // ландшафт: «A-» и «A+» узкие, остальные шире, чтобы подписи не обрезались
+            ViewBtn(1, Modifier.width(60.dp)); ViewBtn(0, Modifier.weight(2.4f)); ViewBtn(2, Modifier.width(60.dp)); ViewBtn(3, Modifier.weight(2f)); ViewBtn(4, Modifier.weight(1.6f))
+        }
+        else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // портрет: «A-» и «A+» по бокам от «На весь экран»
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { ViewBtn(1, Modifier.width(44.dp)); ViewBtn(0, Modifier.weight(1f)); ViewBtn(2, Modifier.width(44.dp)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { ViewBtn(3, Modifier.weight(1f)); ViewBtn(4, Modifier.weight(1f)) }
+        }
     }
     @Composable
     fun TermWindow(modifier: Modifier) {
@@ -262,26 +278,61 @@ fun ConsolePage() {
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(fgC.copy(alpha = .8f), RoundedCornerShape(6.dp)).clickable { clip.getText()?.text?.let { addTxt(it) }; runCatching { typeFocus.requestFocus() }; kbc?.show() }.padding(4.dp))
         }
     }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    // до Android 11 окно диалога не пересчитывает размер при повороте: пересоздаём его при смене ориентации
+    val fsOrient = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+    androidx.compose.runtime.key(if (android.os.Build.VERSION.SDK_INT < 30) fsOrient else 0) {
     if (full) LDialog({ full = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // окно-диалог на весь экран: отступ под клавиатуру считаем по реальному положению на экране (imePadding в диалоге с этой клавиатурой недодаёт ~24 dp, нижний ряд уходил под клавиатуру)
+            val fsView = androidx.compose.ui.platform.LocalView.current
+            val fsDen = androidx.compose.ui.platform.LocalDensity.current
+            var fsBottom by remember { mutableStateOf(0) }
+            // до Android 11 окно диалога не знает про панели Android: отступы берём из реально видимой области экрана (подходит для любого размера экрана и поворота)
+            val oldApi = android.os.Build.VERSION.SDK_INT < 30
+            val oldCfg = androidx.compose.ui.platform.LocalConfiguration.current.let { it.orientation to it.screenWidthDp }
+            val oldPlace = {
+                // окно диалога до Android 11 равно области между панелями, но стоит по центру экрана и съезжает вниз: прижимаем к верху этой области (значения постоянные, повторов нет)
+                (fsView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                    @Suppress("DEPRECATION") val ins = hostView.rootWindowInsets
+                    val lp = w.attributes
+                    val g = android.view.Gravity.TOP or android.view.Gravity.START
+                    @Suppress("DEPRECATION") val ox = ins?.stableInsetLeft ?: 0
+                    @Suppress("DEPRECATION") val oy = ins?.stableInsetTop ?: 0
+                    if (lp.gravity != g || lp.x != ox || lp.y != oy) { lp.gravity = g; lp.x = ox; lp.y = oy; w.attributes = lp }
+                }
+            }
+            if (oldApi) androidx.compose.runtime.SideEffect { oldCfg.hashCode(); oldPlace() }
+            // в ландшафте окно-диалог выходит за нижний край экрана (~24 dp): нижний ряд клавиш обрезался; лишнее добавляем отступом (с клавиатурой и без неё)
+            val fsPad = run {
+                // до Android 11 окно диалога уже заканчивается над панелью кнопок Android: нижний отступ под неё не нужен (была пустота внизу); размер экрана без панелей считается неточно, а окно там и так не выходит за край: поправка только с 11-го
+                if (android.os.Build.VERSION.SDK_INT < 30) 0.dp else {
+                    val screenH = fsView.context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.height()
+                    with(fsDen) { (if (fsBottom > 0) (fsBottom - screenH).coerceAtLeast(0) else 0).toDp() }
+                }
+            }
+            Column(Modifier.fillMaxSize().onGloballyPositioned { c ->
+                val l = IntArray(2); fsView.getLocationOnScreen(l); fsBottom = l[1] + c.size.height
+                if (oldApi) oldPlace()
+            }.then(if (oldApi) Modifier else Modifier.systemBarsPadding().imePadding().padding(bottom = fsPad)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ViewRow()
                 TermWindow(Modifier.fillMaxWidth().weight(1f))
                 val keys = rememberScrollState()
+                val kb = Modifier.height(36.dp); val kp = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)   // компактный нижний ряд, чтобы не обрезался над клавиатурой
                 Row(Modifier.fillMaxWidth().mouseScrollX(keys).horizontalScroll(keys), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (selA >= 0 && selB > selA) Button(onClick = { clip.setText(AnnotatedString(text.substring(selA.coerceAtMost(text.length), selB.coerceAtMost(text.length)))); selA = -1; selB = -1 }) { Text(stringResource(R.string.tc_copy_sel)) }
-                    OutlinedButton(enabled = running, onClick = { Term.interrupt(ctx) }) { Text("Ctrl+C") }
-                    OutlinedButton(enabled = running, onClick = { Term.sendKey(9) }) { Text("Tab") }
-                    OutlinedButton(onClick = { histMove(1) }) { Text("↑") }
-                    OutlinedButton(onClick = { histMove(-1) }) { Text("↓") }
-                    for (k in listOf("/", "|", "~", "-", ">", "<", "&", "$", "\"", "'", "*", ";", "\\", "#")) OutlinedButton(onClick = { addTxt(k) }) { Text(k) }
-                    OutlinedButton(onClick = { val o = Term.lastOutput(); if (o.isNotEmpty()) clip.setText(AnnotatedString(o)) }) { Text(stringResource(R.string.tc_copy_last)) }
-                    OutlinedButton(onClick = { Term.clear() }) { Text(stringResource(R.string.tc_clear)) }
-                    if (!running) Button(onClick = { Term.reconnect(ctx) }) { Text(stringResource(R.string.cld_tc_reconnect)) }
+                    if (selA >= 0 && selB > selA) Button(modifier = kb, contentPadding = kp, onClick = { clip.setText(AnnotatedString(text.substring(selA.coerceAtMost(text.length), selB.coerceAtMost(text.length)))); selA = -1; selB = -1 }) { Text(stringResource(R.string.tc_copy_sel)) }
+                    OutlinedButton(modifier = kb, contentPadding = kp, enabled = running, onClick = { Term.interrupt(ctx) }) { Text("Ctrl+C") }
+                    OutlinedButton(modifier = kb, contentPadding = kp, enabled = running, onClick = { Term.sendKey(9) }) { Text("Tab") }
+                    OutlinedButton(modifier = kb, contentPadding = kp, onClick = { histMove(1) }) { Text("↑") }
+                    OutlinedButton(modifier = kb, contentPadding = kp, onClick = { histMove(-1) }) { Text("↓") }
+                    for (k in listOf("/", "|", "~", "-", ">", "<", "&", "$", "\"", "'", "*", ";", "\\", "#")) OutlinedButton(modifier = kb, contentPadding = kp, onClick = { addTxt(k) }) { Text(k) }
+                    OutlinedButton(modifier = kb, contentPadding = kp, onClick = { val o = Term.lastOutput(); if (o.isNotEmpty()) clip.setText(AnnotatedString(o)) }) { Text(stringResource(R.string.tc_copy_last)) }
+                    OutlinedButton(modifier = kb, contentPadding = kp, onClick = { Term.clear() }) { Text(stringResource(R.string.tc_clear)) }
+                    if (!running) Button(modifier = kb, contentPadding = kp, onClick = { Term.reconnect(ctx) }) { Text(stringResource(R.string.cld_tc_reconnect)) }
                 }
             }
         }
-    }
+    } }
     TabColumn("tab.console", Modifier.fillMaxSize(), 12.dp, Arrangement.spacedBy(8.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -302,28 +353,32 @@ fun ConsolePage() {
                 // 9.0: строки «Команда» с кнопкой «Выполнить» больше нет: команда печатается прямо в окне вывода (нажатие на окно), Enter выполняет
                 // 10.0: сеанс не идёт (обрыв связи или exit): переподключение в ту же папку
                 if (!running) Button(onClick = { Term.reconnect(ctx) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cld_tc_reconnect)) }
-                // управляющие клавиши
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(enabled = running, onClick = { Term.interrupt(ctx) }) { Text("Ctrl+C") }
-                    OutlinedButton(enabled = running, onClick = { Term.sendKey(4) }) { Text("Ctrl+D") }
-                    OutlinedButton(enabled = running, onClick = { Term.sendKey(26) }) { Text("Ctrl+Z") }
-                    OutlinedButton(enabled = running, onClick = { Term.sendKey(9) }) { Text("Tab") }
-                    OutlinedButton(enabled = running, onClick = { Term.sendKey(27) }) { Text("Esc") }
-                    OutlinedButton(onClick = { histMove(1) }) { Text("↑") }
-                    OutlinedButton(onClick = { histMove(-1) }) { Text("↓") }
-                }
-                // символы, которых не хватает на экранной клавиатуре
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (s in listOf("/", "|", "~", "-", ">", "<", "&", "$", "\"", "'", "*", ";", "\\", "#")) {
-                        OutlinedButton(onClick = { addTxt(s) }) { Text(s) }
+                // управляющие клавиши и символы: кнопки одной ширины по строке, без пустот (43.0)
+                val ctl = listOf<Pair<String, () -> Unit>>(
+                    "Ctrl+C" to { Term.interrupt(ctx) }, "Ctrl+D" to { Term.sendKey(4) }, "Ctrl+Z" to { Term.sendKey(26) },
+                    "Tab" to { Term.sendKey(9) }, "Esc" to { Term.sendKey(27) }, "↑" to { histMove(1) }, "↓" to { histMove(-1) },
+                )
+                val sym = listOf("/", "|", "~", "-", ">", "<", "&", "$", "\"", "'", "*", ";", "\\", "#").map { s -> s to { addTxt(s) } }
+                @Composable
+                fun grid(items: List<Pair<String, () -> Unit>>, perRow: Int, enabledFor: (String) -> Boolean = { true }) {
+                    val rows = (items.size + perRow - 1) / perRow
+                    val sizes = List(rows) { r -> items.size / rows + if (r < items.size % rows) 1 else 0 }
+                    var i = 0
+                    for (n in sizes) {
+                        val part = items.subList(i, i + n); i += n
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for ((label, act) in part) OutlinedButton(enabled = enabledFor(label), onClick = act, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text(label, maxLines = 1) }
+                        }
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = { clip.setText(AnnotatedString(text)); copiedNote = ctx.getString(R.string.tc_copied_pv, text.trim().take(40)) }) { Text(stringResource(R.string.tc_copy)) }
-                    OutlinedButton(onClick = { val o = Term.lastOutput(); if (o.isNotEmpty()) { clip.setText(AnnotatedString(o)); copiedNote = ctx.getString(R.string.tc_copied_pv, o.take(40)) } else copiedNote = ctx.getString(R.string.tc_nothing) }) { Text(stringResource(R.string.tc_copy_last)) }
-                    OutlinedButton(onClick = { Term.clear() }) { Text(stringResource(R.string.tc_clear)) }
-                    OutlinedButton(onClick = { Term.restart(ctx) }) { Text(stringResource(R.string.tc_restart)) }
-                }
+                grid(ctl, if (wide) 7 else 4) { l -> l == "↑" || l == "↓" || running }
+                grid(sym, if (wide) 14 else 7)
+                grid(listOf<Pair<String, () -> Unit>>(
+                    stringResource(R.string.tc_copy) to { clip.setText(AnnotatedString(text)); copiedNote = ctx.getString(R.string.tc_copied_pv, text.trim().take(40)) },
+                    stringResource(R.string.tc_copy_last) to { val o = Term.lastOutput(); if (o.isNotEmpty()) { clip.setText(AnnotatedString(o)); copiedNote = ctx.getString(R.string.tc_copied_pv, o.take(40)) } else copiedNote = ctx.getString(R.string.tc_nothing) },
+                    stringResource(R.string.tc_clear) to { Term.clear() },
+                    stringResource(R.string.tc_restart) to { Term.restart(ctx) },
+                ), if (wide) 2 else 1)
             }
         }
         Card(Modifier.fillMaxWidth()) {

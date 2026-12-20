@@ -20,6 +20,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.ExpandLess
@@ -297,6 +298,7 @@ private val SET_TITLES: Map<String, List<Int>> = mapOf(
     "arrow_color" to listOf(R.string.set_arrow_color),
     "check_color" to listOf(R.string.set_check_color),
     "compact_tree" to listOf(R.string.set_compact_tree),
+    "name_run" to listOf(R.string.set_name_run),
     "fm_sub" to listOf(R.string.set_fm_sub),
     "delete" to listOf(R.string.ds_confirm, R.string.ft_switch, R.string.ft_keep, R.string.ft_max),
     "open_files" to listOf(R.string.set_open_files),
@@ -388,24 +390,14 @@ fun SetItem(key: String, vm: MainViewModel) {
                 EqChoice(stringResource(if (!font && i == 1) R.string.sc_auto else scNames[i]), (if (font) AppScale.font else AppScale.ui) == v) { if (font) AppScale.setFont(ctx, v) else { AppScale.setUi(ctx, v) } }
             }, perRow = 2)
             if (font) {
-                // 03.12.2026 (4PDA, wad72): плавный размер шрифта: шаг 1 pt вокруг основного текста 14 pt
+                // 03.12.2026: плавный размер шрифта: шаг 1 pt вокруг основного текста 14 pt
                 val pt = Math.round(AppScale.font * 14f)
-                EqBtnRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ AppScale.setFont(ctx, (pt - 1).coerceAtLeast(8) / 14f) }, Modifier.fillMaxHeight()) { Text("−") }
-                    Text("$pt pt", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    OutlinedButton({ AppScale.setFont(ctx, (pt + 1).coerceAtMost(28) / 14f) }, Modifier.fillMaxHeight()) { Text("+") }
-                    OutlinedButton({ AppScale.setFont(ctx, 1.0f) }, Modifier.weight(1f, fill = false).fillMaxHeight()) { Text("↺ " + stringResource(R.string.sc_default), fontSize = 12.sp, textAlign = TextAlign.Center) }
-                }
+                StepRow("$pt pt", { AppScale.setFont(ctx, (pt - 1).coerceAtLeast(8) / 14f) }, { AppScale.setFont(ctx, (pt + 1).coerceAtMost(28) / 14f) }, { AppScale.setFont(ctx, 1.0f) })
             }
             if (!font) {
                 Text(stringResource(R.string.sc_total, "%.2f".format(AppScale.total())), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                // 14.0: «−», «+» и «По умолчанию» одной высоты, даже если подпись последней переносится (EqBtnRow, Btn.kt)
-                EqBtnRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ AppScale.setFine(ctx, AppScale.fine - 0.05f) }, Modifier.fillMaxHeight()) { Text("−") }
-                    Text("%.2f".format(AppScale.fine), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    OutlinedButton({ AppScale.setFine(ctx, AppScale.fine + 0.05f) }, Modifier.fillMaxHeight()) { Text("+") }
-                    OutlinedButton({ AppScale.resetUi(ctx) }, Modifier.weight(1f, fill = false).fillMaxHeight()) { Text("↺ " + stringResource(R.string.sc_default), fontSize = 12.sp, textAlign = TextAlign.Center) }   // без maxLines: подпись не обрезается на узком экране и в uk
-                }
+                // 43.0: «−», «+» и сброс: одинаковые квадратные кнопки, не растягиваются (StepRow)
+                StepRow("%.2f".format(AppScale.fine), { AppScale.setFine(ctx, AppScale.fine - 0.05f) }, { AppScale.setFine(ctx, AppScale.fine + 0.05f) }, { AppScale.resetUi(ctx) })
             }
             if (!font && AppScale.autoF > 1.001f) Text(stringResource(R.string.sc_auto_now, "%.2f".format(AppScale.autoF)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
         }
@@ -436,6 +428,7 @@ fun SetItem(key: String, vm: MainViewModel) {
         "arrow_color" -> FilesArrowColorSetting()
         "check_color" -> FilesCheckColorSetting()
         "compact_tree" -> FilesCompactTreeSetting()
+        "name_run" -> FilesNameRunSetting()
         "fm_sub" -> FilesSubLineSetting()
         "delete" -> FilesDeleteSection()
         "open_files" -> FilesOpenAsSetting()
@@ -487,5 +480,18 @@ fun SetItem(key: String, vm: MainViewModel) {
             SetAction(Icons.Filled.Save, stringResource(R.string.log_save), enabled = vm.connected) { vm.saveLog() }
             SetAction(Icons.Filled.Delete, stringResource(R.string.log_clear), danger = true) { AppLog.clear(); vm.hideLog() }
         }
+    }
+}
+
+
+/** 43.0 (владелец 20.12.2026): «−», значение, «+» и сброс (только значок): квадратные кнопки 40 dp, не растягиваются при смене значения. */
+@Composable
+private fun StepRow(value: String, onMinus: () -> Unit, onPlus: () -> Unit, onReset: () -> Unit) {
+    val none = androidx.compose.foundation.layout.PaddingValues(0.dp)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onMinus, Modifier.size(40.dp), contentPadding = none) { Text("−", fontSize = 18.sp) }
+        Text(value, Modifier.width(72.dp), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 1)
+        OutlinedButton(onPlus, Modifier.size(40.dp), contentPadding = none) { Text("+", fontSize = 18.sp) }
+        OutlinedButton(onReset, Modifier.size(40.dp), contentPadding = none) { Text("↺", fontSize = 18.sp) }
     }
 }

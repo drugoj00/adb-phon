@@ -284,7 +284,8 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
             ih.layoutParams = LinearLayout.LayoutParams(-2, -2)
         }
         (textCol.layoutParams as LinearLayout.LayoutParams).marginStart = e.dp(if (dense) 8 else 10).toInt()
-        title.text = NameWrap.fmt(f.name)
+        title.text = if (UiPrefs.nameRun) f.name else NameWrap.fmt(f.name)
+        title.applyNameMode()
         val txtCol = if (mm.sel && UiPrefs.selTextMode == 1) UiPrefs.selText else e.content
         title.applyStyle(e, if (dense) 15f else 14f, if (dense) 17f else 18f, 700, txtCol)
         if (mm.sub.isNotEmpty()) { sub.visibility = VISIBLE; sub.text = mm.sub; sub.applyStyle(e, if (dense) 11f else 10f, if (dense) 13f else 12f, 600, e.alpha(txtCol, .6f)) } else sub.visibility = GONE

@@ -89,6 +89,15 @@ fun deleteRed(): androidx.compose.ui.graphics.Color {
     return if (dark) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else androidx.compose.ui.graphics.Color(0xFFD32F2F)
 }
 
+/** 43.0: название файла или папки в строке списка: перенос до трёх строк или бегущая строка (настройка «Названия файлов и папок»). */
+fun android.widget.TextView.applyNameMode() {
+    if (UiPrefs.nameRun) {
+        setSingleLine(true); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE; marqueeRepeatLimit = -1; isSelected = true
+    } else {
+        setSingleLine(false); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; isSelected = false
+    }
+}
+
 object NameWrap {
     const val MAX = 72
     fun fmt(name: String): String {

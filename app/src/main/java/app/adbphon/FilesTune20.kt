@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /*
- * 20.11.2026 (4PDA, wad72, пост #47; слово владелицы «сделай всё»): настройки «Файлов»:
+ * 20.11.2026: настройки «Файлов»:
  * значок приложения у .apk, цвет стрелок у папок, компактные отступы дерева, режим боковой панели кнопок и масштаб её кнопок.
  */
 
@@ -45,7 +45,7 @@ fun FilesCompactTreeSetting() {
     SettingSwitch(UiPrefs.compactTree, { UiPrefs.setCompactTree(ctx, it) }, stringResource(R.string.set_compact_tree), stringResource(R.string.set_compact_tree_hint))
 }
 
-/** Палитра для своего цвета: белый, серо-голубой, настоящий чёрный (000000, код 111, 4PDA wad72: 212121 дважды) и цвета папок. */
+/** Палитра для своего цвета: белый, серо-голубой, настоящий чёрный (000000, код 111, 212121 дважды) и цвета папок. */
 val ARROW_PALETTE: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFB0BEC5), Color(0xFF000000)) + FOLDER_COLORS.take(12).map { it.second }
 
 @Composable
@@ -96,6 +96,17 @@ private fun PaletteDialog(title: String, current: Int?, onPick: (Int) -> Unit, o
     )
 }
 
+/** 43.0 (владелец 20.12.2026): названия файлов и папок в списках: перенос (по умолчанию) или бегущая строка. */
+@Composable
+fun FilesNameRunSetting() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    HintTitle(stringResource(R.string.set_name_run), stringResource(R.string.set_name_run_hint))
+    EqChoices(listOf(
+        EqChoice(stringResource(R.string.name_run_wrap), !UiPrefs.nameRun) { UiPrefs.setNameRun(ctx, false) },
+        EqChoice(stringResource(R.string.name_run_marquee), UiPrefs.nameRun) { UiPrefs.setNameRun(ctx, true) },
+    ), perRow = 2)
+}
+
 /** 26.11.2026 (слово владелицы): цвет закрашенного квадратика отметки. У родительской папки всегда оранжевый. */
 @Composable
 fun FilesCheckColorSetting() {
@@ -106,7 +117,7 @@ fun FilesCheckColorSetting() {
         EqChoice(stringResource(R.string.check_theme), UiPrefs.checkMode == 0) { UiPrefs.setCheckTheme(ctx) },
         EqChoice(stringResource(R.string.arrow_custom), UiPrefs.checkMode == 1) { dlg = true },
     ), perRow = 2)
-    // 03.12.2026 (4PDA wad72): вид отметки файла: метка (размер), фон и цвет текста отмеченной строки
+    // 03.12.2026: вид отметки файла: метка (размер), фон и цвет текста отмеченной строки
     var dlgBg by remember { mutableStateOf(false) }
     var dlgTx by remember { mutableStateOf(false) }
     Text(stringResource(R.string.mark_size_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
@@ -129,7 +140,7 @@ fun FilesCheckColorSetting() {
         sysSelected = UiPrefs.selBgMode == 1 && UiPrefs.selBgSys, onSystem = { UiPrefs.setSelBgSystem(ctx) })
     if (dlgTx) PaletteDialog(stringResource(R.string.sel_text_title), UiPrefs.selText.takeIf { UiPrefs.selTextMode == 1 }, { UiPrefs.setSelText(ctx, it) }, { dlgTx = false },
         sysSelected = UiPrefs.selTextMode == 1 && UiPrefs.selTextSys, onSystem = { UiPrefs.setSelTextSystem(ctx) })
-    // 27.11.2026 (4PDA wad72, пост 146236023): образец без подписей принимали за кнопки, поэтому у каждого квадратика своя подпись
+    // 27.11.2026: образец без подписей принимали за кнопки, поэтому у каждого квадратика своя подпись
     Text(stringResource(R.string.check_ex_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, fontSize = 14.sp, modifier = Modifier.fillMaxWidth())
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CheckSample(R.string.check_ex_on) { SelBox(true) }
