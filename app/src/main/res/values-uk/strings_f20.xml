@@ -70,6 +70,10 @@
     <string name="font_no_picker">На цьому пристрої немає вікна вибору файлу. У «Файлах»: довге натискання по файлу шрифту.</string>
     <string name="font_use">Зробити шрифтом списків</string>
     <string name="menu_forget_dev">Забути</string>
+    <string name="set_name_run">Назви файлів і тек</string>
+    <string name="set_name_run_hint">Як показуються довгі назви в списках: переносяться на три рядки (повний текст за довгим натисканням, «Властивості») або біжать одним рядком.</string>
+    <string name="name_run_wrap">Перенос</string>
+    <string name="name_run_marquee">Рядок, що біжить</string>
     <string name="mark_size_title">Позначка вибору</string>
     <string name="mark_big">Звичайна</string>
     <string name="mark_small">Мала</string>

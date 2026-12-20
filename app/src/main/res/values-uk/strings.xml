@@ -284,11 +284,11 @@
     <string name="log_saved">Збережено: %1$s</string>
     <string name="net_name_unknown">назва з’явиться після першого підключення</string>
     <string name="set_theme">Тема</string>
-    <string name="theme_auto">Як у системі</string>
+    <string name="theme_auto">Система</string>
     <string name="theme_light">Світла</string>
     <string name="theme_dark">Темна</string>
     <string name="set_lang">Мова</string>
-    <string name="lang_auto">Як у системі</string>
+    <string name="lang_auto">Система</string>
     <string name="set_version">Версія програми: %1$s</string>
     <string name="ver_hint">Поставити будь-яку попередню чи нову версію ADB-phon: завантажити з GitHub або взяти з копій на цьому телефоні. Потрібне підключення до цього телефона.</string>
     <string name="ver_btn">Версії / відкотити…</string>
