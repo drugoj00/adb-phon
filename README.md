@@ -16,11 +16,20 @@ ADB-phon connects to the ADB of the same phone (or of another device in your net
 
 ## Download
 
-**Version 42.0.** [ADB-phon-42.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
+**Version 42.0.** [ADB-phon-43.0.apk](https://github.com/drugoj00/adb-phon/releases/latest) (Assets) · [Releases](https://github.com/drugoj00/adb-phon/releases)
 
-SHA-256: `9c4f060f5df18854b0b996851f8c710ff425415b28f9dc6bb976ff7eaeb7562c`
+SHA-256: `4417c459be39ba77a159eca5377b5d95379e8a8869efe7ad563362da5a4323bb`
 
-## What's new in 42.0
+## What's new in 43.0
+
+Fixed and improved:
+
+- New setting "File and folder names": wrapping (as before) or a running line.
+- On the "More" tab the "Mouse", "Gamepad" and "PC screen" tabs are now icons, and the console button rows are aligned with no gaps.
+- Full-screen console: the bottom key row is no longer cut off and leaves no empty space below, and the window fits any screen and follows rotation.
+- Interface fixes: the font and element size buttons, the "System" and "Auto" labels, and the console buttons on narrow screens.
+
+## What was new in 42.0
 
 Fixed and improved:
 
@@ -29,14 +38,6 @@ Fixed and improved:
 - "Wrap" switch: with wrapping off, long lines scroll sideways with a finger or a mouse.
 - The app no longer closes on start on Android 8.0 and 8.1.
 - In landscape and on TV the "Mouse", "Gamepad" and "PC screen" buttons on the "More" tab are now icons, so all buttons fit in one row.
-
-## What was new in 41.0
-
-Fixed and improved:
-
-- Photos in the app's viewer can be swiped to the next picture: before, the zoom gesture took the swipe; zoom now works with two fingers or on an already enlarged picture.
-- On a tablet in portrait, files are shown in two panels side by side (switch "Two panels side by side on a tablet in portrait" in the View window); the panel switch button no longer stretches.
-- The View window has a new slider "Folder and file icon size" (60 to 150%).
 
 ## What was new in 27.0
 
@@ -116,7 +117,7 @@ Fixed and improved:
 
 ## Quick start
 
-1. Download ADB-phon-42.0.apk and install it (allow installing from this source if Android asks).
+1. Download ADB-phon-43.0.apk and install it (allow installing from this source if Android asks).
 2. Android 11 and newer: Settings, Developer options, turn on “Wireless debugging”, tap “Pair device with pairing code”. Open ADB-phon in split screen or a floating window, enter the port and the code, tap “Pair”, then “Connect”.
 3. Android 8-10: once, from a computer with USB debugging, run adb tcpip 5555. In ADB-phon tap “Connect” and allow debugging on the phone.
 4. For another device (TV, second phone) tap it in the “Devices in the network” list or type its IP.
