@@ -285,11 +285,11 @@
     <string name="log_saved">Saved: %1$s</string>
     <string name="net_name_unknown">name appears after the first connection</string>
     <string name="set_theme">Theme</string>
-    <string name="theme_auto">As in system</string>
+    <string name="theme_auto">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="set_lang">Language</string>
-    <string name="lang_auto">As in system</string>
+    <string name="lang_auto">System</string>
     <string name="set_version">Program version: %1$s</string>
     <string name="ver_hint">Install any earlier or newer version of ADB-phon: downloaded from GitHub or taken from copies saved on this phone. Needs a connection to this phone.</string>
     <string name="ver_btn">Versions / roll back…</string>

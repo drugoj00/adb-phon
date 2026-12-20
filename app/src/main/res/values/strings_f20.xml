@@ -70,6 +70,10 @@
     <string name="font_no_picker">This device has no file picker. In Files: long press the font file.</string>
     <string name="font_use">Use as list font</string>
     <string name="menu_forget_dev">Forget</string>
+    <string name="set_name_run">Names of files and folders</string>
+    <string name="set_name_run_hint">How long names look in lists: wrapped onto up to three lines (full text on long press, Properties) or as a single running line.</string>
+    <string name="name_run_wrap">Wrap</string>
+    <string name="name_run_marquee">Running line</string>
     <string name="mark_size_title">Selection mark</string>
     <string name="mark_big">Normal</string>
     <string name="mark_small">Small</string>
