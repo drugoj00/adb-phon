@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_custom">My language...</string>
+    <string name="lc_title">My language</string>
+    <string name="lc_hint">Make the program speak any language. Either translate a file with all texts, or let the program translate itself over the internet. Texts without a translation stay English.</string>
+    <string name="lc_code">Language code (for example de, fr, pl, tr)</string>
+    <string name="lc_name">Language name (as shown in the list)</string>
+    <string name="lc_use">Use this language</string>
+    <string name="lc_export">Save a file to translate</string>
+    <string name="lc_export_h">All texts of the program in one file. Translate the values and load the file back.</string>
+    <string name="lc_import">Load a translated file</string>
+    <string name="lc_import_h">A file made by the previous item. Lines with broken placeholders are skipped.</string>
+    <string name="lc_auto">Translate over the internet</string>
+    <string name="lc_auto_h">The program translates all texts by itself and shows the progress. You can stop and continue later.</string>
+    <string name="lc_engine">Translation service</string>
+    <string name="lc_eng_mm">MyMemory (free, daily limit)</string>
+    <string name="lc_eng_libre">LibreTranslate server</string>
+    <string name="lc_eng_deepl">DeepL (key)</string>
+    <string name="lc_eng_google">Google Cloud (key)</string>
+    <string name="lc_key">Service key</string>
+    <string name="lc_key_h">The key is stored only on this device.</string>
+    <string name="lc_url">Server address</string>
+    <string name="lc_start">Start translation</string>
+    <string name="lc_stop">Stop</string>
+    <string name="lc_progress">Translated %1$d of %2$d</string>
+    <string name="lc_done">Done: %1$d texts translated</string>
+    <string name="lc_limit">Daily limit of the service reached. Progress is saved, continue tomorrow or pick another service.</string>
+    <string name="lc_err">Translation stopped: %1$s</string>
+    <string name="lc_remove">Delete my language</string>
+    <string name="lc_have">Translated texts: %1$d of %2$d</string>
+    <string name="lc_saved">File saved</string>
+    <string name="lc_imported">Loaded %1$d texts, skipped %2$d</string>
+    <string name="lc_bad_file">This file cannot be read</string>
+    <string name="lc_need_code">Enter a language code first</string>
+    <string name="lc_need_key">Enter the service key first</string>
+    <string name="lc_need_url">Enter the server address first</string>
+    <string name="lc_no_net">No internet</string>
+    <string name="lc_manual">Or translate by hand with a file (optional, not needed for automatic translation)</string>
+</resources>
