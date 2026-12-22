@@ -50,3 +50,6 @@
 # 10.0: apksig кодирует подпись через отражение по аннотациям классов (Asn1Class/Asn1Field): имена и поля менять нельзя
 -keep class com.android.apksig.** { *; }
 -dontwarn com.android.apksig.**
+
+# 44.0: «Свой язык» перебирает строки программы через R.string (рефлексия)
+-keep class app.adbphon.R$string { *; }
