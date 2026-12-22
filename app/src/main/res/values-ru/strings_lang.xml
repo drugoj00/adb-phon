@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_custom">Свой язык...</string>
+    <string name="lc_title">Свой язык</string>
+    <string name="lc_hint">Программа заговорит на любом языке. Можно перевести файл со всеми текстами или дать программе перевести себя самой через интернет. Тексты без перевода остаются английскими.</string>
+    <string name="lc_code">Код языка (например de, fr, pl, tr)</string>
+    <string name="lc_name">Название языка (как в списке)</string>
+    <string name="lc_use">Включить этот язык</string>
+    <string name="lc_export">Сохранить файл для перевода</string>
+    <string name="lc_export_h">Все тексты программы одним файлом. Переведи значения и загрузи файл обратно.</string>
+    <string name="lc_import">Загрузить переведённый файл</string>
+    <string name="lc_import_h">Файл, сделанный предыдущим пунктом. Строки со сломанными подстановками пропускаются.</string>
+    <string name="lc_auto">Перевести через интернет</string>
+    <string name="lc_auto_h">Программа сама переведёт все тексты и покажет ход работы. Можно остановить и продолжить позже.</string>
+    <string name="lc_engine">Сервис перевода</string>
+    <string name="lc_eng_mm">MyMemory (бесплатно, суточный лимит)</string>
+    <string name="lc_eng_libre">Сервер LibreTranslate</string>
+    <string name="lc_eng_deepl">DeepL (нужен ключ)</string>
+    <string name="lc_eng_google">Google Cloud (нужен ключ)</string>
+    <string name="lc_key">Ключ сервиса</string>
+    <string name="lc_key_h">Ключ хранится только на этом устройстве.</string>
+    <string name="lc_url">Адрес сервера</string>
+    <string name="lc_start">Начать перевод</string>
+    <string name="lc_stop">Остановить</string>
+    <string name="lc_progress">Переведено %1$d из %2$d</string>
+    <string name="lc_done">Готово: переведено текстов %1$d</string>
+    <string name="lc_limit">Суточный лимит сервиса исчерпан. Результат сохранён: продолжи завтра или выбери другой сервис.</string>
+    <string name="lc_err">Перевод остановлен: %1$s</string>
+    <string name="lc_remove">Удалить свой язык</string>
+    <string name="lc_have">Переведено текстов: %1$d из %2$d</string>
+    <string name="lc_saved">Файл сохранён</string>
+    <string name="lc_imported">Загружено текстов %1$d, пропущено %2$d</string>
+    <string name="lc_bad_file">Этот файл не читается</string>
+    <string name="lc_need_code">Сначала введи код языка</string>
+    <string name="lc_need_key">Сначала введи ключ сервиса</string>
+    <string name="lc_need_url">Сначала введи адрес сервера</string>
+    <string name="lc_no_net">Нет интернета</string>
+    <string name="lc_manual">Или перевод вручную через файл (необязательно, для автоперевода файл не нужен)</string>
+</resources>
