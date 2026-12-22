@@ -375,11 +375,16 @@ fun SetItem(key: String, vm: MainViewModel) {
         }
         "lang" -> {
             Text(stringResource(R.string.set_lang), fontWeight = FontWeight.Medium)
+            var langDlg by remember { mutableStateOf(false) }
+            val hasCustom = LangPack.has(ctx) && LangPack.rev >= 0
             EqChoices(
                 listOf(EqChoice(stringResource(R.string.lang_auto), vm.lang == "auto") { vm.changeLang("auto") }) +
-                    listOf("ru" to "Русский", "uk" to "Українська", "en" to "English").map { (code, name) -> EqChoice(name, vm.lang == code) { vm.changeLang(code) } },
+                    listOf("ru" to "Русский", "uk" to "Українська", "en" to "English").map { (code, name) -> EqChoice(name, vm.lang == code) { vm.changeLang(code) } } +
+                    (if (hasCustom) listOf(EqChoice(LangPack.title(ctx), vm.lang == LangPack.CUSTOM) { vm.changeLang(LangPack.CUSTOM) }) else emptyList()) +
+                    listOf(EqChoice(stringResource(R.string.lang_custom), false) { langDlg = true }),
                 perRow = 2,
             )
+            if (langDlg) LangDialog(vm) { langDlg = false }   // 44.0: «Свой язык» (перевод на любой язык, автоперевод)
         }
         "font", "ui_size" -> {
             val scNames = listOf(R.string.sc_small, R.string.sc_normal, R.string.sc_large, R.string.sc_xlarge)

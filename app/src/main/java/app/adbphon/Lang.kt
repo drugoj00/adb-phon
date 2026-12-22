@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 object Lang {
     val codes = listOf("auto", "ru", "uk", "en")
 
+    /** 44.0: свой язык (перевод на любой язык, см. LangPack). */
+    const val CUSTOM = LangPack.CUSTOM
+
     private fun locale(code: String): Locale? = when (code) {
         "ru" -> Locale("ru")
         "uk" -> Locale("uk")
@@ -31,6 +34,7 @@ object Lang {
 
     /** Ресурсы на выбранном языке (для строк, которые берёт не интерфейс, а ViewModel). */
     fun resources(ctx: Context, code: String): Resources {
+        if (code == CUSTOM) return LangPack.wrap(ctx).resources
         val l = locale(code) ?: return ctx.resources
         val cfg = Configuration(ctx.resources.configuration)
         cfg.setLocale(l)
@@ -39,6 +43,7 @@ object Lang {
 
     /** Контекст для интерфейса: остаётся прежней Activity, но строки берутся на выбранном языке. */
     fun wrap(base: Context, code: String): Context {
+        if (code == CUSTOM) return LangPack.wrap(base)
         if (locale(code) == null) return base
         val res = resources(base, code)
         return object : ContextWrapper(base) {

@@ -710,7 +710,7 @@ internal class RvRow(val env0: () -> RvEnv, ctx: Context, val hostKeys: RvHost) 
         } else sub.visibility = GONE
         // полоска занятого места
         if (rr.total > 0) {
-            val b = barHost ?: ComposeView(context).also { h -> h.hostInit(env0().parent); h.setContent { val x = barState.value; val en = env0(); if (x != null) androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides en.density) { FmSpaceBar(1f - x.free.toFloat() / x.total, Modifier.fillMaxWidth().padding(top = 1.dp)) } }; h.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; h.descendantFocusability = FOCUS_BLOCK_DESCENDANTS; h.isFocusable = false; barHost = h; textCol.addView(h, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
+            val b = barHost ?: ComposeView(context).also { h -> h.hostInit(env0().parent); h.setContent { val x = barState.value; val en = env0(); if (x != null) androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides en.density) { FmSpaceBar(1f - x.free.toFloat() / x.total, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = if (en.tv) 5.dp else 4.dp)) } }; h.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; h.descendantFocusability = FOCUS_BLOCK_DESCENDANTS; h.isFocusable = false; barHost = h; textCol.addView(h, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
             b.visibility = VISIBLE; barState.value = rr
         } else barHost?.visibility = GONE
         // точка состояния подключения

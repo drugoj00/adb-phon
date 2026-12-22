@@ -369,7 +369,7 @@ object AppColors {
 @Composable
 fun AdbPhonApp(vm: MainViewModel = viewModel()) {
     val baseCtx = LocalContext.current
-    val uiCtx = remember(vm.lang, baseCtx) { Lang.wrap(baseCtx, vm.lang) }
+    val uiCtx = remember(vm.lang, baseCtx, LangPack.rev) { Lang.wrap(baseCtx, vm.lang) }
     remember(baseCtx) { AppColors.load(baseCtx); AppScale.load(baseCtx); AppFull.load(baseCtx); BarStyle.load(baseCtx); PanelStyle.load(baseCtx); 0 }
     val scaleCfg = androidx.compose.ui.platform.LocalConfiguration.current
     remember(scaleCfg.densityDpi, scaleCfg.screenWidthDp, scaleCfg.screenHeightDp, scaleCfg.fontScale, scaleCfg.uiMode) { AppScale.updateAuto(baseCtx); 0 }
