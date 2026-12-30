@@ -99,6 +99,10 @@ import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.FlipToBack
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -213,6 +217,11 @@ class FmPane(val id: Int, start: String) {
     /** 14.0: индекс отметки (собирается один раз на каждое изменение набора): строки спрашивают у него, отмечены ли они, за O(глубина пути), а не просмотром всего набора. */
     val selIdx: androidx.compose.runtime.State<SelIndex> = androidx.compose.runtime.derivedStateOf { SelIndex(selected) }
     var menuFor by mutableStateOf<String?>(null)
+    /** 45.0: живой фильтр по имени в текущей папке (строка фильтра включается кнопкой «Фильтр»); сбрасывается при смене папки. */
+    var filterOn by mutableStateOf(false)
+    var filterQ by mutableStateOf("")
+    /** 45.0: ручной выбор вида папки: true плитка, false список, null по настройке «Сетка для фото и видео»; сбрасывается при смене папки. */
+    var gridOv by mutableStateOf<Boolean?>(null)
     var scrollToName by mutableStateOf<String?>(null)
     /** Отмечать ли найденный элемент после прокрутки: да для поиска и восстановления панели, нет после действий с файлами. */
     var scrollMark = true
@@ -263,6 +272,8 @@ sealed class FmDlg {
     class FolderColor(val key: String, val name: String) : FmDlg()
     class FileIcon(val key: String, val name: String) : FmDlg()
     class NewFolder(val dir: String? = null) : FmDlg()
+    /** 45.0: окно «Карта диска» для папки панели. */
+    class DiskMap(val pane: FmPane) : FmDlg()
     class NewFile(val dir: String? = null) : FmDlg()
     class Papirus(val dev: AdbDev) : FmDlg()
     class NewZip(val dir: String? = null) : FmDlg()
@@ -1338,6 +1349,7 @@ object Fm {
             else scope.launch { delay(if (err != null) 4000 else 1500); jobs.remove(j) }
         }
         say(err?.let { str(R.string.fm_error, it) } ?: if (j.cancelled) str(R.string.fm_cancelled) else str(R.string.fm_done))
+        if (!j.cancelled) X45.fireDone(sctx)   // 45.0: сигнал по окончании (настройка «Сигнал по окончании»)
         return err == null
     }
 
@@ -2310,7 +2322,13 @@ fun FileManagerScreen(vm: MainViewModel, onConnectTab: () -> Unit = {}) {
             true
         } else false
     }) {
-        val land = isLandscapeBox(maxWidth, maxHeight) || (Fm.tabletTwo && !Marq.tv && maxWidth >= 600.dp)
+        // 45.0: «Панели в портрете и ландшафте»: авто (как решала программа), одна или две; отдельно для портрета и ландшафта
+        val landBox = isLandscapeBox(maxWidth, maxHeight)
+        val land = when (if (landBox) X45.layoutL else X45.layoutP) {
+            1 -> false
+            2 -> true
+            else -> landBox || (Fm.tabletTwo && !Marq.tv && maxWidth >= 600.dp)
+        }
         val actions = rememberFmActions()
         if (land) {
             // 12.0 (владелица, 18.11.2026): «сделай так, как на приставке, полностью» - ландшафт телефона теперь один в один раскладка
@@ -2569,6 +2587,8 @@ fun rememberFmActionsAll(): List<FmAction> {
     val renameOk by remember(p) { androidx.compose.runtime.derivedStateOf { p.selected.size == 1 && p.selected.none { '/' in it } } }
     val sel = selAny || rootSel
     val sctx = LocalContext.current
+    // 45.0: сейчас папка показана плиткой (вручную или сама по настройке): подпись кнопки переключает на список и обратно
+    val gridNow = !p.root && p.src == "local" && !Fm.treeMode && (p.gridOv ?: fmGridAuto(p, p.items))
     return listOf(
         FmAction(Icons.Filled.ArrowUpward, R.string.fm_up) { Fm.up(p) },
         FmAction(Icons.Filled.DragHandle, R.string.fm_same) { Fm.sameInOther(p) },
@@ -2588,6 +2608,10 @@ fun rememberFmActionsAll(): List<FmAction> {
         FmAction(Icons.Filled.SwapVert, R.string.sort_title) { Fm.active = p.id; Fm.dlg = FmDlg.Sort(p) },
         FmAction(if (Fm.showHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, R.string.fm_hidden, tint = if (Fm.showHidden) Color(0xFF2E9E4F) else Color(0xFFF57C00)) { Fm.setHidden(!Fm.showHidden) },
         FmAction(Icons.Filled.Search, R.string.fm_search) { Fm.dlg = FmDlg.Search() },
+        FmAction(Icons.Filled.FilterList, R.string.x45_filter, !p.root) { Fm.active = p.id; p.filterOn = !p.filterOn; if (!p.filterOn) p.filterQ = "" },
+        FmAction(Icons.Filled.PieChart, R.string.x45_map, !p.root) { Fm.active = p.id; Fm.dlg = FmDlg.DiskMap(p) },
+        FmAction(if (gridNow) Icons.Filled.ViewList else Icons.Filled.GridView, if (gridNow) R.string.x45_list_btn else R.string.x45_grid_btn, !p.root && p.src == "local" && !Fm.treeMode) { Fm.active = p.id; p.gridOv = !gridNow },
+        FmAction(Icons.Filled.ContentPaste, R.string.x45_clip_paste, FmClip.has && Fm.canCreate(p)) { Fm.active = p.id; FmClip.paste(p) },
         FmAction(Icons.Filled.Bookmarks, R.string.fm_bookmarks) { Fm.dlg = FmDlg.Bookmarks() },
         FmAction(Icons.Filled.History, R.string.fm_history) { Fm.dlg = FmDlg.History() },
         FmAction(if (Fm.treeMode) Icons.Filled.ViewList else Icons.Filled.AccountTree, if (Fm.treeMode) R.string.fm_mode_list else R.string.fm_mode_tree) { val v = !Fm.treeMode; Fm.setTree(v); FmRootCfg.set(Fm.sctx, "tree", v) },   // кнопка «Список/Дерево» переключает и обычные папки, и корень «Устройства» (пост №14, 10.11.2026)
@@ -3129,13 +3153,17 @@ private fun FmPaneView(p: FmPane, modifier: Modifier, volsRow: Boolean = true) {
     val cfgNow = Fm.cfgFor(p, p.path)
     val hiddenNow = Fm.showHidden
     val src = p.items
-    val items: List<FmItem> = if (src.size <= 3000) remember(src, p.path, cfgNow, hiddenNow, tick, p.kids.size) { Fm.shown(p) } else {
+    val itemsAll: List<FmItem> = if (src.size <= 3000) remember(src, p.path, cfgNow, hiddenNow, tick, p.kids.size) { Fm.shown(p) } else {
         val res by produceState<Pair<List<FmItem>, List<FmItem>>>(emptyList<FmItem>() to emptyList<FmItem>(), src, p.path, cfgNow, hiddenNow, tick) {
             val sorted = withContext(Dispatchers.Default) { Fm.shown(p) }
             value = src to sorted
         }
         if (res.first === src) res.second else emptyList()
     }
+    // 45.0: живой фильтр по имени (только верхний уровень текущей папки)
+    val fq = if (p.filterOn) p.filterQ.trim() else ""
+    val items: List<FmItem> = remember(itemsAll, fq) { if (fq.isEmpty()) itemsAll else itemsAll.filter { it.name.contains(fq, ignoreCase = true) } }
+    LaunchedEffect(p.path, p.src) { p.filterOn = false; p.filterQ = ""; p.gridOv = null }
     // теги музыки, видео и фото, число элементов папок: дочитываются в фоне, потом список один раз пересортировывается
     LaunchedEffect(src, p.path, cfgNow, p.kids.size, p.expanded.size) { SortMeta.ensure(p) }
     // 14.0: плоский список дерева и строки считаются один раз на изменение раскрытых папок, их содержимого, сортировки и скрытых; раньше flattenTree (с сортировкой каждой раскрытой папки)
@@ -3258,14 +3286,22 @@ private fun FmPaneView(p: FmPane, modifier: Modifier, volsRow: Boolean = true) {
                 OutlinedButton({ Fm.dlg = FmDlg.OwnKey(CloudIcons.typeOf(cctx, nc) ?: "drive") }, Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.ok_connect_own)) }
             }
         }
-        if (view == "drive" && items.isEmpty() && p.error == null && !p.loading && p.parked == null) Text(stringResource(R.string.fm_empty), Modifier.padding(12.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+        if (p.filterOn && !p.root) FmFilterBar(p)
+        if (view == "drive" && items.isEmpty() && p.error == null && !p.loading && p.parked == null) Text(stringResource(if (fq.isNotEmpty() && itemsAll.isNotEmpty()) R.string.x45_filter_none else R.string.fm_empty), Modifier.padding(12.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
         // режим «Дерево»: раскрытые папки подгружаются при раскрытии
         if (Fm.treeMode) LaunchedEffect(p.path, p.expanded.toList(), p.items) {
             for (e in p.expanded.toList()) if (!p.kids.containsKey(e) && (e.startsWith(p.path.trimEnd('/') + "/"))) Fm.loadKids(p, e)
         }
         p.tagNote?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), maxLines = 1) }
         val emptyKey = "\u0000empty"
-        if (p.menuFor == emptyKey) LDropdownMenu(true, { p.menuFor = null }) { CreateMenu(p, p.path) { p.menuFor = null } }
+        if (p.menuFor == emptyKey) LDropdownMenu(true, { p.menuFor = null }) {
+            if (FmClip.has && Fm.canCreate(p)) { DropdownMenuItem({ Text(stringResource(R.string.x45_clip_paste), fontSize = 14.sp) }, { p.menuFor = null; FmClip.paste(p) }, leadingIcon = { Icon(Icons.Filled.ContentPaste, null, Modifier.size(20.dp)) }); HorizontalDivider() }
+            CreateMenu(p, p.path) { p.menuFor = null }
+        }
+        val gridOn = view == "drive" && p.src == "local" && !Fm.treeMode && items.isNotEmpty() && (p.gridOv ?: fmGridAuto(p, items))
+        if (gridOn && p.parked == null && Fm.granted) {
+            FmGrid(p, items, Modifier.weight(1f).fillMaxWidth())
+        } else
         if (p.parked == null && !(p.src == "local" && !Fm.granted) && FmPaneRv.ON) {
             val rvItems = if (view != "top" && view != "trash") comp.rv else remember(rows) { rowsToRv(p, rows) }
             FmPaneRvList(p, rvItems, Marq.tv, rvSt, { it2 -> FmItemMenu(p, it2.item!!, it2.node as TNode?) }, { Fm.active = p.id; p.menuFor = emptyKey }, Modifier.weight(1f).fillMaxWidth())
@@ -3748,6 +3784,9 @@ private fun FmItemMenu(p: FmPane, f0: FmItem, node: TNode?) {
         item(R.string.fm_share, p.src != "adb") { Fm.share(p, names); Fm.unmark(p, names) }
         item(R.string.fm_copy) { RootSelOps.toOther(p, names, false) }
         item(R.string.fm_move) { RootSelOps.toOther(p, names, true) }
+        item(R.string.x45_clip_copy) { FmClip.put(p, names, false) }
+        item(R.string.x45_clip_cut) { FmClip.put(p, names, true) }
+        if (FmClip.has && Fm.canCreate(p)) item(R.string.x45_clip_paste) { FmClip.paste(p, if (f.isDir && !multi) full else createDir) }
         item(R.string.fm_delete) { Fm.askDelete(p, names) }
         if (!multi && !nested) item(R.string.fm_rename) { Fm.dlg = FmDlg.Rename(p, f.name) }
         if (!multi && !nested && (p.src == "local" || p.src == "adb")) item(R.string.fm_duplicate) {
@@ -3788,6 +3827,10 @@ private fun FmItemMenu(p: FmPane, f0: FmItem, node: TNode?) {
     }
 }
 
+/** 45.0: меню строки для плитки (сетки): то же, что у строки списка верхнего уровня. */
+@Composable
+internal fun FmGridItemMenu(p: FmPane, f: FmItem) = FmItemMenu(p, f, null)
+
 /** Пункт «Создать» со списком: текстовый файл, папка, ZIP-архив. Создаётся внутри папки [dir]. */
 @Composable
 private fun CreateMenu(p: FmPane, dir: String, close: () -> Unit) {
@@ -3827,6 +3870,7 @@ private fun FmDialogs() {
     val close = { Fm.dlg = null }
     when (d) {
         is FmDlg.FileIcon -> CustomIconPicker(d.name, d.key, close)
+        is FmDlg.DiskMap -> DiskMapDialog(d.pane, close)
         is FmDlg.FolderColor -> FolderColorDialog(d.name, UiPrefs.folderColor(d.key), true, { i -> UiPrefs.setFolderColor(dctx, d.key, i); close() }, close, "f:" + d.key)
         is FmDlg.NewFolder -> TextDlg(R.string.fm_new_folder, "", R.string.fm_name, close) { Fm.mkdirIn(Fm.cur, d.dir ?: Fm.cur.path, it) }
         is FmDlg.NewFile -> NewTextFileDialog(d.dir, close)

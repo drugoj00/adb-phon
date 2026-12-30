@@ -161,15 +161,21 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    override fun onResume() { super.onResume(); runCatching { UiPrefs.refreshSystem(this) }; FolderCounts.active = true; CloudReturn.resumedAt = System.currentTimeMillis(); CloudOverlay.onAppResume(); CloudReturn.cancelNotice(this); PermFlow.onResume(this); Invites.start(this); CallListen.start(this); VpnSession.onStart(this); CloudModule.refreshMarks(this) }
+    override fun onResume() { super.onResume(); AppLock.onReturn(this); runCatching { UiPrefs.refreshSystem(this) }; FolderCounts.active = true; CloudReturn.resumedAt = System.currentTimeMillis(); CloudOverlay.onAppResume(); CloudReturn.cancelNotice(this); PermFlow.onResume(this); Invites.start(this); CallListen.start(this); VpnSession.onStart(this); CloudModule.refreshMarks(this) }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) { super.onConfigurationChanged(newConfig); runCatching { UiPrefs.refreshSystem(this) } }
     override fun onPause() { super.onPause(); Invites.stopUi(); CloudOverlay.onAppPause(this); FmRootCfg.flushState(this, false) }
     /** 7.6: простые окна «Файлов» не запоминаются при выходе из программы (поворот экрана их не закрывает). */
-    override fun onStop() { super.onStop(); FmRootCfg.flushState(this, true); if (!isChangingConfigurations) { FolderCounts.active = false; Fm.closeSimpleDialogsOnLeave(); CollapseAll.bump() } }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) AppLock.onLeave(); FmRootCfg.flushState(this, true); if (!isChangingConfigurations) { FolderCounts.active = false; Fm.closeSimpleDialogsOnLeave(); CollapseAll.bump() } }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         PermFlow.onPermissionResult(this, requestCode, grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == AppLock.REQ) AppLock.onResult(this, resultCode == RESULT_OK)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -182,9 +188,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         PerfLog.mark("MainActivity.onCreate начало")
         PerfLog.t("SettingsMemory") { SettingsMemory.initOnce(this) }
-        PerfLog.t("FmSub.init") { FmSub.init(applicationContext) }
+        PerfLog.t("FmSub.init") { FmSub.init(applicationContext); X45.ensure(applicationContext) }
         PerfLog.t("ApkIntake.cleanup") { ApkIntake.cleanup(applicationContext, 15 * 60_000L) }
         PerfLog.t("TapGuard") { TapGuard.init(applicationContext) }
+        AppLock.onCreate(this)
         PerfLog.t("UiAnim") { UiAnim.init(applicationContext) }
         PerfLog.t("PadKeeper.start") { PadKeeper.start(this) }
         PerfLog.t("AutoPairService.ensureEnabled") { AutoPairService.ensureEnabled(this) }
@@ -504,6 +511,7 @@ fun AdbPhonApp(vm: MainViewModel = viewModel()) {
             InstallGateHost()
             RootHintHost(vm)
             IntegrityHost()
+            AppLockHost()
             InstBgHost()
             ModuleHost()
             // 10.2 (правило 23): окно обновления показывает «Что нового» из описания выпуска

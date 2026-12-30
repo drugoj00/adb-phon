@@ -322,6 +322,13 @@ private val SET_TITLES: Map<String, List<Int>> = mapOf(
     "side_mode" to listOf(R.string.set_side_mode, R.string.set_side_scale),
     "startup" to listOf(R.string.start_tab, R.string.start_folder),
     "keep_on" to listOf(R.string.set_keep_on),
+    "app_lock" to listOf(R.string.x45_set_lock),
+    "op_done" to listOf(R.string.x45_set_done),
+    "media_info" to listOf(R.string.x45_set_media),
+    "grid_mode" to listOf(R.string.x45_set_grid),
+    "row_btn" to listOf(R.string.x45_set_rowbtn),
+    "panes_layout" to listOf(R.string.x45_set_layout),
+    "root_mode" to listOf(R.string.x45_set_root),
     "exit_back" to listOf(R.string.set_exit_back),
     "log" to listOf(R.string.log_switch, R.string.log_show, R.string.log_copy, R.string.log_save, R.string.log_clear),
 )
@@ -435,6 +442,13 @@ fun SetItem(key: String, vm: MainViewModel) {
         "compact_tree" -> FilesCompactTreeSetting()
         "name_run" -> FilesNameRunSetting()
         "fm_sub" -> FilesSubLineSetting()
+        "media_info" -> MediaInfoSetting()
+        "grid_mode" -> GridModeSetting()
+        "row_btn" -> RowBtnSetting()
+        "panes_layout" -> PanesLayoutSetting()
+        "op_done" -> OpDoneSetting()
+        "root_mode" -> RootModeSetting()
+        "app_lock" -> AppLockSetting()
         "delete" -> FilesDeleteSection()
         "open_files" -> FilesOpenAsSetting()
         "installer" -> InstallerDefaultSetting()

@@ -216,8 +216,9 @@ object Term {
     }
 
     /** Отправить введённую строку. На root и в режиме помощника ввод не печатается оболочкой - показываем его здесь; у ADB-терминала оболочка печатает его сама. */
-    fun sendLine(line: String) {
+    fun sendLine(typed: String) {
         if (!running.value) return
+        val line = TermLogic.stripAdb(typed)
         lastCmd = line.trim()
         if (TermLogic.isExitCmd(line)) exitAt = System.currentTimeMillis()
         // приглашение уже на экране; у root и помощника набранную строку добавляем сами (у adb shell её печатает оболочка)

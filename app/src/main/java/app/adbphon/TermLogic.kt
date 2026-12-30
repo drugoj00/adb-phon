@@ -1,7 +1,7 @@
 package app.adbphon
 
 /**
- * 10.0 (wad72, 4PDA: «…/sdcard $», «…/ $», «[сеанс завершён]», «…/ $»): чистая логика сеанса «Ещё → Консоль» без Android,
+ * 10.0: чистая логика сеанса «Ещё → Консоль» без Android,
  * проверяется юнит-тестом TermLogicTest.
  *  - почему закончился сеанс: команда exit или Ctrl+D (ожидаемо), обрыв связи ADB, оболочка закрылась сама, сеанс не открылся;
  *  - переподключаться ли самим (не больше [MAX_AUTO] раз в минуту, с нарастающей паузой) или ждать кнопку «Переподключить»;
@@ -22,6 +22,16 @@ object TermLogic {
 
     /** Команда завершает оболочку: exit, exit 0, logout (у вставки из нескольких строк смотрится последняя). */
     fun isExitCmd(line: String): Boolean = line.lines().map { it.trim() }.lastOrNull { it.isNotEmpty() }?.let { exitRe.matches(it) } ?: false
+
+    // «adb shell pm list packages», «$ adb -s 192.168.1.5:5555 shell ...»: такие команды пишут для компьютера, здесь оболочка уже на устройстве
+    private val adbShellRe = Regex("^\\s*(?:\\$\\s*)?(?:\\./)?adb(?:\\.exe)?(?:\\s+-[de]|\\s+-[st]\\s+\\S+)*\\s+shell\\s+(\\S.*?)\\s*$", RegexOption.IGNORE_CASE)
+
+    /** Убирает «adb shell» в начале каждой строки (и кавычки вокруг всей команды); остальное не трогает. */
+    fun stripAdb(text: String): String = text.split('\n').joinToString("\n") { line ->
+        val rest = adbShellRe.find(line)?.groupValues?.get(1) ?: return@joinToString line
+        val q = rest.first()
+        if (rest.length > 1 && (q == '"' || q == '\'') && rest.last() == q && rest.indexOf(q, 1) == rest.length - 1) rest.substring(1, rest.length - 1) else rest
+    }
 
     fun endReason(exitAt: Long, eofAt: Long, now: Long, opened: Boolean, mode: String, linkAlive: Boolean): End = when {
         !opened -> End.OPEN_FAILED

@@ -121,9 +121,25 @@ private fun paneModel(e: RvEnv, it: PaneRvItem): PaneModel {
     val cnt = if (ck == null) null else { val t = FolderCounts.ver; if (t >= 0) FolderCounts.peek(ck) else null }
     val narrow = !e.tv && e.narrowW
     val cntTxt = cnt?.let { nbBlock(e.ctx.getString(if (narrow) R.string.rt_counts_s else R.string.rt_counts, it.first, it.second)) }
-    val sub = (if (f.isDir) FmSub.fileLine(e.ctx, f.date, cntTxt, narrow) else FmSub.fileLine(e.ctx, f.date, if (Fm.showSize) fmSize(f.size) else null, narrow)) ?: ""
+    val sub0 = (if (f.isDir) FmSub.fileLine(e.ctx, f.date, cntTxt, narrow) else FmSub.fileLine(e.ctx, f.date, if (Fm.showSize) fmSize(f.size) else null, narrow)) ?: ""
+    // 45.0: сведения о медиа (размер кадра, частота кадров, длительность, исполнитель), если включены и уже прочитаны
+    val mi = if (X45.mediaInfo && p.src == "local" && MediaInfo.wants(f)) MediaInfo.peek(MediaInfo.key(full, f)) else null
+    val sub = if (mi.isNullOrEmpty()) sub0 else if (sub0.isEmpty()) mi else sub0 + SUB_SEP + mi
     val si0 = paneStaticIcon(e, p, it, open)
     return PaneModel(sel, part, open, cnt, si0?.key, sub, checkFill(e.prim)).also { it.si = si0 }
+}
+
+/** Кнопка «три точки» (вертикальные) у строки списка. */
+internal class DotsButton(ctx: Context) : View(ctx) {
+    var color = 0xFF888888.toInt()
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(c: Canvas) {
+        pt.color = color; pt.style = Paint.Style.FILL
+        val r = resources.displayMetrics.density * 2f
+        val cx = width / 2f; val cy = height / 2f; val gap = r * 3.6f
+        c.drawCircle(cx, cy - gap, r, pt); c.drawCircle(cx, cy, r, pt); c.drawCircle(cx, cy + gap, r, pt)
+    }
+    override fun setPressed(pressed: Boolean) { super.setPressed(pressed); alpha = if (pressed) 0.4f else 1f }
 }
 
 internal interface PaneHost { fun openMenu(row: PaneRow, it: PaneRvItem); fun rowChanged(row: PaneRow) }
@@ -144,6 +160,10 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
     var m: PaneModel? = null
     private var job: Job? = null
     private var iconJob: Job? = null
+    private var miJob: Job? = null
+    /** 45.0: кнопка «три точки» у строки (настройка «Кнопка меню у строки»): то же меню, что у долгого нажатия. */
+    private val menuBtn = DotsButton(ctx)
+    private var btnWanted = false
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var zoneFocused = false
@@ -166,10 +186,13 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         textCol.orientation = LinearLayout.VERTICAL
         textCol.addView(title, LinearLayout.LayoutParams(-1, -2)); textCol.addView(sub, LinearLayout.LayoutParams(-1, -2))
         content.addView(indent); content.addView(tri); content.addView(iconImg)
-        content.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f)); content.addView(chk)
+        content.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f)); content.addView(menuBtn, LinearLayout.LayoutParams(0, -2)); content.addView(chk)
         addView(content, LayoutParams(-1, -2))
         zone.isFocusable = true; zone.isClickable = true; zone.isLongClickable = true; zone.isContextClickable = true
         addView(zone, LayoutParams(0, -1, Gravity.END))
+        menuBtn.isFocusable = false; menuBtn.isClickable = true; menuBtn.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        menuBtn.contentDescription = ctx.getString(R.string.x45_row_menu)
+        menuBtn.setOnClickListener { openMenu() }
         iconImg.scaleType = ImageView.ScaleType.FIT_XY
         for (v in listOf<View>(indent, tri, iconImg, chk)) v.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         tri.setOnClickListener { val i = item ?: return@setOnClickListener; val e = env0(); Fm.active = e.p.id; postDelayed({ Fm.toggleExpand(e.p, i.nodePath) }, 20); tri.mode = if (tri.mode == 3) 4 else 3; tri.dx = env0().dp(TreeDim.paneArrowInk(tri.mode == 4) - (TreeDim.fmArrow - 12) / 2f); tri.invalidate() }
@@ -250,6 +273,8 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         val treeOn = it.node != null
         alpha = if (f.hidden) 0.6f else 1f
         minimumHeight = e.dp(if (tv) 54 else if (dense) 0 else 46).toInt()
+        val btnOn = X45.rowBtn && !tv
+        val btnW = if (btnOn) e.dp(36f).toInt() else 0
         content.setPadding(e.dp(TreeDim.pad).toInt(), e.dp(if (tv) 4 else if (dense) 0 else 4).toInt(), e.dp(if (dense) 0 else 2).toInt(), e.dp(if (tv) 4 else if (dense) 0 else 4).toInt())
         indent.layoutParams = LinearLayout.LayoutParams(if (treeOn) e.dp(TreeDim.ind * depth).toInt() else 0, 1)
         val arrowPx = e.dp(TreeDim.fmArrow).toInt()
@@ -296,6 +321,20 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         chk.visibility = if (mk == 2) INVISIBLE else VISIBLE
         chk.on = mm.sel; chk.part = mm.part; chk.parent = mm.sel && mm.open; chk.boxPx = if (mk == 0) e.dp(if (tv) 29f else 23.5f) else e.dp(if (tv) 16f else 13f); chk.strokePx = e.dp(if (mk == 0) 2f else 1.5f); chk.fill = mm.chkColor; chk.onSurface = e.onSurface; chk.invalidate()      // 24.11.2026: без этого галочка не перерисовывалась при смене отметки (жалоба )
         (zone.layoutParams as LayoutParams).width = e.dp(if (tv) 76 else 64).toInt()
+        // кнопка меню стоит сразу левее зоны отметки; тексту справа оставлено место (правый отступ строки выше)
+        btnWanted = btnOn
+        menuBtn.visibility = if (btnOn) VISIBLE else GONE
+        // кнопка стоит между текстом и отметкой, но левее зоны отметки (она шире самой отметки): иначе нажатие по кнопке попадало бы в зону и ставило бы галочку
+        (menuBtn.layoutParams as LinearLayout.LayoutParams).also { lp -> lp.width = btnW; lp.height = e.dp(32f).toInt(); lp.marginEnd = maxOf(0, (zone.layoutParams as LayoutParams).width - (content.paddingRight + mkView + e.dp(8).toInt())) }
+        menuBtn.color = e.alpha(e.onSurface, .7f)
+        miJob?.cancel(); miJob = null
+        if (X45.mediaInfo && p.src == "local" && MediaInfo.wants(f)) {
+            val mk = MediaInfo.key(fullOf(p, it), f)
+            if (MediaInfo.peek(mk) == null) {
+                val fullP = fullOf(p, it)
+                miJob = Fm.scope.launch { val r = MediaInfo.load(e.ctx, fullP, f, mk); if (r.isNotEmpty() && item === it) host.rowChanged(this@PaneRow) }
+            }
+        }
         val ck = countKey(p, f, fullOf(p, it))
         if (ck != null && mm.cnt == null && !FolderCounts.has(ck)) {
             val full = fullOf(p, it)
@@ -308,6 +347,16 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
         }
         contentDescription = f.name
         invalidate()
+    }
+
+    /** В узкой панели (две панели в портрете) кнопка меню не помещается рядом с названием: скрывается, остаётся долгое нажатие. */
+    override fun onMeasure(ws: Int, hs: Int) {
+        if (btnWanted) {
+            val show = MeasureSpec.getSize(ws) >= env0().dp(300f)
+            val v = if (show) VISIBLE else GONE
+            if (menuBtn.visibility != v) menuBtn.visibility = v
+        }
+        super.onMeasure(ws, hs)
     }
 
     override fun dispatchDraw(c: Canvas) { drawBack(c); super.dispatchDraw(c); drawFocus(c) }
@@ -351,7 +400,7 @@ internal class PaneRow(val env0: () -> RvEnv, ctx: Context, val host: PaneHost) 
     override fun setPressed(pressed: Boolean) { val ch = pressed != isPressed; super.setPressed(pressed); if (ch) invalidate() }
 
     override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow(); job?.cancel(); iconJob?.cancel()
+        super.onDetachedFromWindow(); job?.cancel(); iconJob?.cancel(); miJob?.cancel()
         hadFocus = false
     }
 }
@@ -479,7 +528,7 @@ internal fun FmPaneRvList(p: FmPane, items: List<PaneRvItem>, tv: Boolean, st: R
     val cs = MaterialTheme.colorScheme
     val arrowCol = treeArrowColor().toArgb()
     val contentCol = androidx.compose.material3.LocalContentColor.current.toArgb()
-    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}|${Fm.iconPct}|${CustomFont.rev}"
+    val sig = "${density.density}|${density.fontScale}|${cs.primary.toArgb()}|${cs.onSurface.toArgb()}|$arrowCol|$contentCol|$tv|${UiPrefs.narrow}|${UiPrefs.compactTree}|${Fm.dense}|${Fm.iconPct}|${CustomFont.rev}|${X45.rowBtn}"
     val env = RvEnv(p, ctx, tv, density.density, density.fontScale, conf.screenWidthDp < 420, parent, density, sig, cs.primary.toArgb(), cs.onSurface.toArgb(), cs.onPrimary.toArgb(), cs.error.toArgb(), contentCol, arrowCol)
     var menuX by remember { mutableStateOf(0) }; var menuY by remember { mutableStateOf(0) }; var menuW by remember { mutableStateOf(0) }; var menuH by remember { mutableStateOf(0) }
     val adRef = remember { arrayOfNulls<PaneAdapter>(1) }

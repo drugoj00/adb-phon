@@ -23,13 +23,13 @@ object SetGroups {
     val ITEMS: List<Pair<String, String>> = listOf(
         HERO to UPD, "upd_auto" to UPD, "versions" to UPD, "ver_clear" to UPD, "backup" to UPD, "copies" to UPD,
         "theme" to UI, "lang" to UI, "font" to UI, "ui_size" to UI, "full" to UI, "colors" to UI, "bars" to UI, "tapguard" to UI, "anim" to UI,
-        "dir_tap" to FILES, "narrow_font" to FILES, "list_font" to FILES, "folder_color" to FILES, "type_icons" to FILES, "thumbs" to FILES, "apk_icon" to FILES, "arrow_color" to FILES, "check_color" to FILES, "compact_tree" to FILES, "name_run" to FILES, "fm_sub" to FILES, "delete" to FILES, "open_files" to FILES,
+        "dir_tap" to FILES, "narrow_font" to FILES, "list_font" to FILES, "folder_color" to FILES, "type_icons" to FILES, "thumbs" to FILES, "apk_icon" to FILES, "arrow_color" to FILES, "check_color" to FILES, "compact_tree" to FILES, "name_run" to FILES, "fm_sub" to FILES, "media_info" to FILES, "grid_mode" to FILES, "row_btn" to FILES, "panes_layout" to FILES, "op_done" to FILES, "delete" to FILES, "open_files" to FILES,
         "installer" to FILES, "wifi_auto" to FILES, "saf" to FILES,
         "vp_hide" to PLAYER, "vp_keep" to PLAYER, "bg_music" to PLAYER, "vp_gest" to PLAYER, "vp_reset" to PLAYER,
-        "helper" to ADB, "shizuku" to ADB, "perms" to ADB, "term" to ADB,
+        "helper" to ADB, "shizuku" to ADB, "perms" to ADB, "term" to ADB, "root_mode" to ADB,
         "cmod" to CLOUD, "cmod_auto" to CLOUD,
         "hand" to PANELS, "side_mode" to PANELS, "panel_colors" to PANELS,
-        "startup" to SYS, "keep_on" to SYS, "exit_back" to SYS, "log" to SYS,
+        "startup" to SYS, "keep_on" to SYS, "app_lock" to SYS, "exit_back" to SYS, "log" to SYS,
     )
 
     fun groupOf(key: String): String? = ITEMS.firstOrNull { it.first == key }?.second

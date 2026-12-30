@@ -73,6 +73,8 @@ object FmIo {
     fun adbActive(): Boolean = !SafAccess.isForced() && !remote && (Adb.isRoot || (Adb.isConnected && Adb.currentHost.isEmpty()))
     /** Для панели «local» на съёмном томе без файловой записи при работающем ADB/root операция идёт оболочкой. */
     private fun srcOf(p: FmPane, path: String): String = if (p.src == "local" && adbActive() && SafAccess.needs(path)) "adb" else p.src
+    /** 45.0: режим root «Только чтение»: запись через root/ADB этого устройства закрыта (смотреть и копировать ИЗ ограниченных папок можно). */
+    private fun roBlock(p: FmPane, path: String): String? = if (X45.rootRo && !remote && srcOf(p, path) == "adb") s(R.string.x45_root_ro_err) else null
     private val noProgress = object : OpProgress { override val cancelled = false; override fun bytes(n: Long) {}; override fun file(name: String) {}; override fun item() {} }
     private fun shellReadable(p: String) = p.startsWith("/storage/") || p.startsWith("/sdcard")
 
@@ -176,19 +178,19 @@ object FmIo {
         return try { withContext(Dispatchers.IO) { f(a) }; null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { nice(e) }
     }
 
-    suspend fun mkdir(p: FmPane, path: String): String? = when (srcOf(p, path)) {
+    suspend fun mkdir(p: FmPane, path: String): String? = roBlock(p, path) ?: when (srcOf(p, path)) {
         "adb" -> failed(sh("mkdir -p ${q(path)} 2>&1"))
         "smb" -> { val n = netFs(p); val cl = p.smb as? CloudFs; if (cl != null) netOp { cl.mkdirCloud(path) } else if (n != null) netOp { n.mkdirRemote(path) } else arcOp(p) { a -> a.mkdir(path) } }
         else -> if (SafAccess.needs(path)) safOp(path) { SafAccess.mkdirs(path) } else withContext(Dispatchers.IO) { if (File(path).mkdirs() || File(path).isDirectory) null else s(R.string.fm_err_denied) }
     }
 
-    suspend fun touch(p: FmPane, path: String): String? = when (srcOf(p, path)) {
+    suspend fun touch(p: FmPane, path: String): String? = roBlock(p, path) ?: when (srcOf(p, path)) {
         "adb" -> failed(sh("touch ${q(path)} 2>&1"))
         "smb" -> { val n = netFs(p); if (n != null) netOp { withContext(Dispatchers.IO) { val t = File.createTempFile("touch", ".tmp", app.cacheDir); try { n.upload(t, path, false) } finally { t.delete() } } } else arcOp(p) { a -> a.touch(path) } }
         else -> if (SafAccess.needs(path)) safOp(path) { SafAccess.touch(path) } else withContext(Dispatchers.IO) { runCatching { File(path).createNewFile(); null }.getOrElse { s(R.string.fm_err_denied) } }
     }
 
-    suspend fun rename(p: FmPane, from: String, to: String): String? = when (srcOf(p, from)) {
+    suspend fun rename(p: FmPane, from: String, to: String): String? = roBlock(p, from) ?: roBlock(p, to) ?: when (srcOf(p, from)) {
         "adb" -> failed(sh("mv ${q(from)} ${q(to)} 2>&1"))
         "smb" -> { val n = netFs(p); val cl = p.smb as? CloudFs; if (cl != null) netOp { cl.renameCloud(from, to) } else if (n != null) netOp { n.renameRemote(from, to, false) } else arcOp(p) { a -> a.rename(from, to) } }
         else -> if (SafAccess.needs(from)) {
@@ -212,6 +214,7 @@ object FmIo {
 
     suspend fun delete(p: FmPane, path: String, j: OpProgress? = null): String? {
         if (isProtected(path)) return s(R.string.fm_protected)
+        roBlock(p, path)?.let { return it }
         return when (srcOf(p, path)) {
             "adb" -> failed(sh("rm -rf ${q(path)} 2>&1", 10 * 60_000L))
             "smb" -> { val cf = p.smb as? CloudFs; val nc = p.net; val nfs = p.smb
@@ -237,6 +240,8 @@ object FmIo {
     suspend fun copyMove(src: FmPane, dst: FmPane, name: String, isDir: Boolean, move: Boolean, j: OpProgress? = null, toName: String? = null, deleteFirst: Boolean = false): String? {
         val from = join(src.path, name); val to = join(dst.path, toName ?: name)
         if (move && isProtected(from)) return s(R.string.fm_protected)
+        roBlock(dst, to)?.let { return it }
+        if (move) roBlock(src, from)?.let { return it }
         // в облаке файл перезаписывается самим rclone, удалять заранее не нужно (и нельзя: удаление в облаке не поддержано)
         if (deleteFirst && !(dst.src == "smb" && dst.smb is CloudFs)) delete(dst, to)?.let { return it }
         // источник на съёмном томе под SAF, назначение в сети/облаке/архиве: сначала копия во временную папку, оттуда обычная отправка

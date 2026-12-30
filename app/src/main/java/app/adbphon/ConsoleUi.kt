@@ -140,7 +140,9 @@ fun ConsolePage() {
     val idle = running && (text.endsWith("$ ") || text.endsWith("# "))
     var solid by remember { mutableStateOf(false) }
     var blinkOn by remember { mutableStateOf(true) }
-    LaunchedEffect(input) { if (input.isNotEmpty()) { solid = true; kotlinx.coroutines.delay(600); solid = false } }
+    // 45.0: курсор можно поставить в любое место набранной команды (касанием или стрелками клавиатуры)
+    val cur = if (tfv.text == input) tfv.selection.end.coerceIn(0, input.length) else input.length
+    LaunchedEffect(input, cur) { if (input.isNotEmpty()) { solid = true; kotlinx.coroutines.delay(600); solid = false } }
     LaunchedEffect(idle) { blinkOn = true; while (idle) { kotlinx.coroutines.delay(530); blinkOn = !blinkOn } }
     LaunchedEffect(input) { if (tfv.text != input) tfv = androidx.compose.ui.text.input.TextFieldValue(input, androidx.compose.ui.text.TextRange(input.length)) }
     var typing by remember { mutableStateOf(false) }
@@ -151,12 +153,13 @@ fun ConsolePage() {
     // 9.0: вставленный многострочный текст не запускается сам: он виден в строке ввода, а по Enter спрашивается подтверждение «Выполнить N строк?»
     var pendingRun by remember { mutableStateOf(false) }
     fun doSend() {
-        val c = input.trim()
+        val line = TermLogic.stripAdb(input)
+        val c = line.trim()
         if (c.isNotEmpty()) {
             hist = (listOf(c) + hist.filter { it != c }).take(30)
             prefs.edit().putString("console_hist", hist.joinToString("\u0001")).apply()
         }
-        Term.sendLine(input)
+        Term.sendLine(line)
         input = ""; histPos = -1
     }
     fun send() {
@@ -168,7 +171,12 @@ fun ConsolePage() {
         histPos = (histPos + d).coerceIn(-1, hist.size - 1)
         input = if (histPos < 0) "" else hist[histPos]
     }
-    fun addTxt(s: String) { input += s.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') }
+    fun addTxt(s: String) {   // вставка и кнопки символов - туда, где стоит курсор
+        val add = s.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
+        val at = if (tfv.text == input) tfv.selection.end.coerceIn(0, input.length) else input.length
+        input = input.substring(0, at) + add + input.substring(at)
+        tfv = androidx.compose.ui.text.input.TextFieldValue(input, androidx.compose.ui.text.TextRange(at + add.length))
+    }
     val toSave = input.ifBlank { hist.firstOrNull().orEmpty() }
     if (pendingRun) {
         val n = input.split('\n').count { it.isNotBlank() }
@@ -181,15 +189,17 @@ fun ConsolePage() {
         )
     }
     // в режиме без переноса окно само едет вбок за курсором, а после вывода возвращается к началу строк
-    LaunchedEffect(input, text, wrap) {
+    LaunchedEffect(input, cur, text, wrap) {
         if (wrap) return@LaunchedEffect
         kotlinx.coroutines.delay(60)
         val l = layout
         if (input.isEmpty() || l == null) hscroll.scrollTo(0)
         else {
-            val x = l.getCursorRect((text.length + input.length).coerceAtMost(l.layoutInput.text.length)).left.toInt()
+            val x = l.getCursorRect((text.length + cur).coerceAtMost(l.layoutInput.text.length)).left.toInt()
             val view = hscroll.viewportSize
-            if (view > 0) hscroll.scrollTo((x - view + 80).coerceIn(0, hscroll.maxValue))
+            // курсор внутри строки и виден - окно не дёргаем
+            val seen = cur < input.length && x >= hscroll.value && x <= hscroll.value + view - 80
+            if (view > 0 && !seen) hscroll.scrollTo((x - view + 80).coerceIn(0, hscroll.maxValue))
         }
     }
     fun setSize(v: Int) {
@@ -231,7 +241,7 @@ fun ConsolePage() {
         Box(modifier) {
             Box(Modifier.fillMaxSize().background(bgC, shape)
                 .border(2.dp, MaterialTheme.colorScheme.onSurface, shape).clip(shape)
-                .pointerInput(Unit) { detectTapGestures(onTap = { selA = -1; selB = -1; runCatching { typeFocus.requestFocus() }; kbc?.show() }) }
+                .pointerInput(Unit) { detectTapGestures(onTap = { selA = -1; selB = -1; runCatching { typeFocus.requestFocus() }; kbc?.show(); tfv = androidx.compose.ui.text.input.TextFieldValue(input, androidx.compose.ui.text.TextRange(input.length)) }) }   // касание мимо строк: курсор в конец
                 .verticalScrollbar(scroll).verticalScroll(scroll)
                 // без переноса окно тянется вбок в любом месте, а не только по самим строкам
                 .then(if (wrap) Modifier else Modifier.mouseScrollX(hscroll, plainWheel = false, holdSelects = true).horizontalScroll(hscroll)).padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 40.dp)) {   // справа место под значок «Вставить»
@@ -239,7 +249,7 @@ fun ConsolePage() {
                 val curColor = if (light) Color(0xFF0F766E) else Color(0xFF5EEAD4)   // бирюзовый акцент интерфейса, виден на светлом и тёмном фоне
                 val curShown = idle && (solid || blinkOn)
                 val marks = remember(text, paint) { if (paint) TermPaint.spans(text) else emptyList() }
-                val styled = remember(marks, text, selA, selB, fgC, bgC, input, idle, curShown) {
+                val styled = remember(marks, text, selA, selB, fgC, bgC, input, idle, curShown, cur) {
                     buildAnnotatedString {
                         append(text)
                         append(input)
@@ -253,13 +263,28 @@ fun ConsolePage() {
                         )
                         // набираемая команда выделена так же, как отправленная
                         if (paint && input.isNotEmpty()) addStyle(SpanStyle(color = if (light) Color(0xFF0369A1) else Color(0xFF38D9FF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), text.length, text.length + input.length)
-                        if (idle) { val st = length; append("█"); addStyle(SpanStyle(color = if (curShown) curColor else Color.Transparent), st, length) }
+                        if (cur < input.length) {   // курсор внутри команды: подсвечен символ под ним
+                            if (!idle || curShown) addStyle(SpanStyle(color = bgC, background = curColor), text.length + cur, text.length + cur + 1)
+                        }
+                        if (idle) { val st = length; append("█"); addStyle(SpanStyle(color = if (curShown && cur >= input.length) curColor else Color.Transparent), st, length) }
                         if (selA >= 0 && selB > selA) addStyle(SpanStyle(color = bgC, background = fgC), selA.coerceAtMost(text.length), selB.coerceAtMost(text.length))
                     }
                 }
                 Text(styled, color = fgC, fontFamily = FontFamily.Monospace, fontSize = fontSp.sp, lineHeight = (fontSp + 4).sp, softWrap = wrap,
                     onTextLayout = { layout = it },
                     modifier = Modifier
+                        // касание по набранной команде ставит курсор в это место (стоит раньше долгого нажатия, чтобы не снимать выделение слова)
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { pos ->
+                                selA = -1; selB = -1; runCatching { typeFocus.requestFocus() }; kbc?.show()
+                                val l = layout
+                                if (l != null && input.isNotEmpty()) {
+                                    val o = l.getOffsetForPosition(pos)
+                                    val sameLine = l.getLineForOffset(o) == l.getLineForOffset(text.length.coerceAtMost(l.layoutInput.text.length))
+                                    if (o >= text.length || sameLine) tfv = androidx.compose.ui.text.input.TextFieldValue(input, androidx.compose.ui.text.TextRange((o - text.length).coerceIn(0, input.length)))
+                                }
+                            })
+                        }
                         .pointerInput(Unit) {
                             var aS = 0; var aE = 0
                             detectDragGesturesAfterLongPress(
