@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tc_type_hint">Нажми на окно, чтобы печатать прямо в нём; «Вставить» появляется в углу окна.</string>
+    <string name="tc_type_hint">Нажми на окно, чтобы печатать прямо в нём; «Вставить» появляется в углу окна. Нажми на набранную команду, чтобы поставить курсор; «adb shell» в начале программа уберёт сама.</string>
     <string name="ed_empty">Файл пуст.</string>
     <string name="ed_read_failed">Не удалось прочитать файл: %1$s</string>
     <string name="fm_package">Пакет</string>
