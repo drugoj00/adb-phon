@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Консоль: причина конца сеанса, решение о переподключении, текущая папка по приглашению (10.0, wad72). */
+/** Консоль: причина конца сеанса, решение о переподключении, текущая папка по приглашению (10.0, ). */
 class TermLogicTest {
     @Test fun exitCommands() {
         assertTrue(TermLogic.isExitCmd("exit"))
@@ -47,7 +47,7 @@ class TermLogicTest {
     }
 
     @Test fun cwdFromPrompt() {
-        // строки из сообщения wad72
+        // строки из сообщения 
         assertEquals("/", TermLogic.cwdFromText("RE6079L1:/sdcard \$ \nRE6079L1:/ \$ "))
         assertEquals("/sdcard/Download", TermLogic.cwdFromText("ls\nfile.txt\nRE6079L1:/sdcard/Download \$ "))
         assertEquals("/data/local/tmp", TermLogic.cwdFromText("a14xm:/data/local/tmp # "))
@@ -56,5 +56,18 @@ class TermLogicTest {
 
     @Test fun cdCommandQuotes() {
         assertEquals("cd '/sdcard/My '\\''Files'", TermLogic.cdCmd("/sdcard/My 'Files"))
+    }
+
+    @Test fun adbShellPrefixIsRemoved() {
+        assertEquals("pm list packages", TermLogic.stripAdb("adb shell pm list packages"))
+        assertEquals("pm list packages", TermLogic.stripAdb("  \$ adb -s 192.168.1.5:5555 shell pm list packages  "))
+        assertEquals("wm density 240", TermLogic.stripAdb("ADB.exe -d shell \"wm density 240\""))
+        assertEquals("echo \"a\" \"b\"", TermLogic.stripAdb("adb shell echo \"a\" \"b\""))
+        assertEquals("\"a\" \"b\"", TermLogic.stripAdb("adb shell \"a\" \"b\""))
+        assertEquals("id\ngetprop ro.product.model", TermLogic.stripAdb("adb shell id\nadb shell getprop ro.product.model"))
+    }
+
+    @Test fun otherCommandsStayAsTyped() {
+        for (c in listOf("pm list packages", "adb shell", "adb devices", "adb install x.apk", "echo adb shell id", "adbx shell id", "  ls  ", "")) assertEquals(c, TermLogic.stripAdb(c))
     }
 }
